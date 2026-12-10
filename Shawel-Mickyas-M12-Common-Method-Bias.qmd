@@ -1,0 +1,100 @@
+---
+title: "M12: Common Method Bias"
+subtitle: "Article reading and research reference notes"
+author: "Mickyas Shawel"
+format:
+  html:
+    toc: true
+    number-sections: true
+    embed-resources: true
+    css: styles.css
+bibliography: references.bib
+reference-section-title: References
+---
+
+> **Source scope:** These preliminary notes are based on the supplied M12 lecture materials and supplementary methodological explanations. The full required 2012 article was unavailable; the notes do not constitute a verified page-by-page review.
+
+# Purpose and foundational reading
+
+The assigned reading is @podsakoff2012, a review of sources of method bias and recommendations for controlling them. The module emphasizes proactive research design rather than relying exclusively on statistical corrections after data collection. The earlier foundational review is @podsakoff2003; the module also identifies @fuller2016 as a resource on detection in business research.
+
+# Conceptual foundations
+
+Common method variance (CMV) is systematic variance attributable to measurement methods rather than the intended constructs. Common method bias (CMB) refers to the resulting distortion of measurement or estimated relationships. Shared variance is not necessarily evidence that every estimated relationship is biased. Random measurement error differs from systematic method effects because the latter may produce patterned responses across items.
+
+For example, a respondent who wants to appear competent might report both high technology proficiency and frequent technology use, even when actual usage is modest. The resulting association could partly reflect impression management rather than the intended constructs.
+
+# Sources of method bias
+
+The module identifies the following sources. The examples are illustrative extensions, not findings extracted from the assigned article.
+
+| Source | Mechanism | Example |
+|------------------------|------------------------|------------------------|
+| Social desirability | Respondents present themselves favorably | Overreporting CRM compliance |
+| Consistency motives | Respondents try to align related answers | Matching reported usefulness and intention |
+| Common scale format | Similar response patterns across measures | Repeated agreement ratings |
+| Item context | Earlier questions influence interpretation | Asking about management support immediately before satisfaction |
+| Shared collection occasion | Temporary context affects multiple measures | A recent system outage influences several ratings |
+
+# Consequences for research
+
+Method effects can inflate or deflate associations, distort regression and structural equation modeling (SEM) coefficients, and affect conclusions about mediation and moderation. They can contribute to false positives or obscure genuine relationships. The direction and magnitude of distortion depend on how the method influences each measure.
+
+## Illustrative measurement model
+
+A simplified representation is:
+
+$$X_o = X_t + aM + e_x,\qquad Y_o = Y_t + bM + e_y.$$\$\$X_o = X_t + aM + e_x,\\qquad Y_o = Y_t + bM + e_y.\$\$
+
+Here, observed measures contain intended construct scores, a shared method component and random error. Under simplifying independence assumptions, their covariance includes both true construct covariance and the term $ab\operatorname{Var}(M)$. Same-sign method loadings can inflate covariance; opposite-sign loadings can reduce it. This is a conceptual illustration, not an empirical result from the article.
+
+# Detection and statistical remedies
+
+| Technique | Purpose | Limitation |
+|------------------------|------------------------|------------------------|
+| Harman single-factor test | Examine whether a single factor dominates item covariance | Cannot reliably rule out method bias; not sufficient as a standalone diagnostic |
+| Common latent method factor | Model shared method-related covariance alongside substantive factors | Requires identification assumptions; factor may absorb substantive variance |
+| Marker variable | Use a theoretically appropriate marker to assess shared method effects | Depends on marker relevance to the method and lack of substantive association |
+
+A common latent factor and an unmeasured latent method factor are related approaches rather than necessarily distinct tests. In a CFA model, indicators may load on their substantive constructs and an additional method factor. Researchers can compare estimates with and without the method factor, but model fit alone does not establish that the additional factor represents method bias.
+
+A marker variable should be selected during questionnaire design where possible. Its theoretical relationship to substantive constructs and its exposure to the suspected method should be justified. No single diagnostic proves the absence of bias.
+
+# Procedural remedies
+
+The supplied module prioritizes prevention. Researchers can separate predictor and criterion items, vary response formats when appropriate, protect anonymity where feasible, and collect measurements at different times. Supplementary design considerations include obtaining outcomes from independent sources and pretesting item wording. Changes in format should preserve construct validity, and temporal separation should match the theoretical process rather than introduce unnecessary delays.
+
+| Suspected problem | Design response |
+|------------------------------------|------------------------------------|
+| Evaluation apprehension | Explain confidentiality or anonymity accurately |
+| Consistency motives | Separate predictor and outcome sections |
+| Repeated response patterns | Use suitable, construct-appropriate response formats |
+| Single-source measurement | Obtain independent behavioral or administrative outcomes where feasible |
+| Shared temporary context | Consider theoretically justified temporal separation |
+
+# Application to Salesforce adoption research
+
+As an illustrative application to the CVRx CEP, a questionnaire could measure perceived usefulness, ease of use, management support and behavioral intention. If actual adoption is also self-reported in the same survey, shared response tendencies may distort relationships. Where authorized and feasible, actual Salesforce activity records could supplement self-reported adoption. Any linkage must respect consent, privacy, access permissions and the approved research protocol.
+
+Before data collection, identify potential method effects and document preventive choices. After collection, evaluate the measurement model and, if suitable data and identification conditions exist, compare substantive estimates under a justified method-factor or marker-variable specification. Report uncertainty rather than claiming that bias has been eliminated.
+
+# Key takeaways for future reference
+
+- Distinguish shared method variance from bias in substantive estimates.
+
+- Identify likely sources of method effects before choosing a remedy.
+
+- Prioritize research design and valid measurement over post hoc correction.
+
+- Do not interpret Harman's test as proof that common method bias is absent.
+
+- Explain the assumptions and limitations of statistical controls.
+
+- Document how conclusions change under plausible alternative specifications.
+
+# Appendix {.unnumbered}
+
+Proposed publication locations (verify after pushing to GitHub):
+
+- [GitHub repository](https://github.com/mjshawell/IBM-6500)
+- [GitHub Pages report](https://mjshawell.github.io/IBM-6500/Shawel-Mickyas-M12-Common-Method-Bias.html)
