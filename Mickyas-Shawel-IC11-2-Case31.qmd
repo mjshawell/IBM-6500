@@ -1,0 +1,265 @@
+---
+title: "Case 31 — Summary of Data Analysis"
+subtitle: "Employees Federal Credit Union | R1, R2, R5, and R6"
+author: "Mickyas Shawel"
+
+format:
+  revealjs:
+    theme: default
+    css: styles.css
+    embed-resources: true
+    slide-number: true
+    transition: slide
+    center: false
+    width: 1600
+    height: 900
+    margin: 0.04
+
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+library(haven)
+library(ggplot2)
+library(knitr)
+d <- read_sav("data/Case 31 Data_efcu_4.sav")
+names(d) <- tolower(names(d))
+d$q11_rc <- ifelse(d$q11 %in% 1:2, as.numeric(d$q11), NA_real_)
+d$q12_rc <- ifelse(d$q12 %in% 1:2, as.numeric(d$q12), NA_real_)
+counts <- function(v, levels) as.numeric(table(factor(as.numeric(d[[v]]), levels=levels)))
+freq <- function(v, levels, labels) {
+  n <- counts(v, levels)
+  data.frame(Response=labels, Count=n, Percent=round(100*n/sum(n),1))
+}
+pfmt <- function(p) ifelse(p < .001, "< .001", sprintf("%.3f",p))
+trow <- function(v, label) {
+  x <- na.omit(as.numeric(d[[v]])); z <- t.test(x, mu=3)
+  data.frame(Item=label,N=length(x),Mean=round(mean(x),2),SD=round(sd(x),2),t=round(unname(z$statistic),2),df=unname(z$parameter),p=pfmt(z$p.value))
+}
+chirow <- function(v, label, levels) {
+  n <- counts(v,levels); z <- chisq.test(n)
+  data.frame(Item=label,N=sum(n),Chi.square=round(unname(z$statistic),2),df=unname(z$parameter),p=pfmt(z$p.value))
+}
+rate <- c("Very low","Low","Average","High","Very high")
+agree <- c("Strongly disagree","Disagree","Uncertain","Agree","Strongly agree")
+products <- c("Regular share accounts","Special subaccounts","Christmas club accounts","IRA accounts","MasterCard","Signature loans","New car loans","Late model car loans","Older model car loans","Household/appliance loans","Recreational loans","Share collateralized loans","IRA loans","Line of credit loans")
+av <- paste0("q",13:26,"_r")
+aw <- do.call(rbind,lapply(seq_along(av),function(i) {
+  n <- counts(av[i],1:3); data.frame(Product=products[i],Unaware=n[1],Aware.not.used=n[2],Used=n[3],Awareness=round(100*sum(n[2:3])/sum(n),1))
+}))
+```
+
+## Executive summary
+
+- Savings rates are predominantly perceived as average, not a clear differentiator.
+- Borrowing rates are also predominantly average; only 29.7% agree that EFCU rates are lower than competitors.
+- Awareness is uneven: line of credit loans reach 100% awareness, while regular share accounts reach only 35.2%.
+- Operations are generally rated positively, but confidentiality perceptions and member needs deserve attention.
+
+## Case background and methodology
+
+EFCU accumulated surplus funds and faced a comparatively low loan/share ratio. Management sought to understand borrowing behavior, service awareness and operational perceptions.
+
+- Original case: mail survey, simple random sample of 300 from 3,531 members; narrative reports 123 usable returns.
+- Supplied cleaned file: `r nrow(d)` records; the discrepancy with the narrative cannot be reconciled from supplied materials.
+- All records retained; item-level missing responses excluded. Q12 code 3 is no answer.
+- Two-sided one-sample t-tests against midpoint 3; chi-square goodness-of-fit against equal proportions across all questionnaire categories, including zero counts.
+- Alpha = .05; p-values are unadjusted and exploratory across multiple tests.
+
+## R1 \| Why do people join the credit union?
+
+### Descriptive statistics — savings rates (Q7)
+
+```{r}
+#| label: tbl-r1
+#| tbl-cap: "Savings rate perceptions (reverse coded)"
+kable(freq("q7_r",1:5,rate))
+```
+
+As shown in @tbl-r1, 70.3% of valid respondents rate savings rates average; 18.6% rate them high or very high, versus 11.0% low or very low. Savings rates are not a strong perceived differentiator. Q7 is an indirect proxy: the direct joining-reasons item Q2 is absent.
+
+## R1 \| One-sample t-test
+
+```{r}
+#| label: tbl-r1-test
+#| tbl-cap: "Savings rate compared with average (3)"
+kable(trow("q7_r","Savings rates"))
+```
+
+The average rating is not significantly different from the scale midpoint (mean = 3.07, t(117) = 1.30, p = 0.196). EFCU should benchmark savings rates and communicate its broader membership benefits rather than assume rate leadership.
+
+## R2 \| Why do members borrow elsewhere?
+
+### Descriptive statistics — borrowing rates (Q8r)
+
+```{r}
+#| label: tbl-r2-rate
+#| tbl-cap: "Perceived borrowing rates"
+kable(freq("q8_r",1:5,rate))
+```
+
+In @tbl-r2-rate, 55.1% rate borrowing rates average, 28.0% high or very high and 16.8% low or very low. Higher scores here mean more expensive borrowing, not better performance.
+
+## R2 \| Competitive loan rates (Q30)
+
+```{r}
+#| label: tbl-r2-compare
+#| tbl-cap: "Agreement that EFCU loan rates are lower than competitors"
+kable(freq("q30",1:5,agree))
+```
+
+Only 29.7% agree or strongly agree, while 46.1% are uncertain. This suggests a weak perception of competitive advantage, not proof of why members borrow elsewhere. Direct reasons (Q29) are unavailable.
+
+## R2 \| One-sample t-tests
+
+```{r}
+#| label: tbl-r2-test
+#| tbl-cap: "Borrowing rate and competitive rate perceptions versus midpoint"
+kable(rbind(trow("q8_r","Borrowing rates"),trow("q30","Rates lower than competitors")))
+```
+
+Neither item differs significantly from the midpoint (Q8r: mean = 3.14, t(106) = 1.91, p = 0.058; Q30: mean = 3.06, t(127) = 0.82, p = 0.416). Compare actual APRs and improve rate transparency.
+
+## R5 \| How well are members aware of services?
+
+```{r}
+#| label: fig-awareness
+#| fig-cap: "Awareness and usage by product (percent of 128 respondents)"
+#| fig-width: 10
+#| fig-height: 5.3
+long <- do.call(rbind,lapply(seq_along(av),function(i) data.frame(Product=products[i],Response=c("Unaware","Aware, not used","Used"),Percent=100*counts(av[i],1:3)/nrow(d))))
+long$Product <- factor(long$Product,levels=rev(products))
+long$Response <- factor(long$Response,levels=c("Used","Aware, not used","Unaware"))
+ggplot(long,aes(Percent,Product,fill=Response))+geom_col()+scale_fill_manual(values=c("#197b78","#78b4cf","#d7dfe7"))+labs(x="Percent",y=NULL,fill=NULL)+theme_minimal(base_size=13)+theme(legend.position="bottom")
+```
+
+## R5 \| Awareness and usage — counts
+
+```{r}
+#| label: tbl-awareness
+#| tbl-cap: "Product awareness and usage counts; awareness includes users"
+kable(aw)
+```
+
+## R5 \| Chi-square goodness-of-fit tests
+
+```{r}
+#| label: tbl-awareness-tests
+#| tbl-cap: "Observed awareness distributions versus equal thirds"
+kable(do.call(rbind,lapply(seq_along(av),function(i) chirow(av[i],products[i],1:3))))
+```
+
+## R5 \| Managerial insight
+
+- Signature and new car loans each have 96.1% awareness, but only 14.8% and 18.8% usage, respectively.
+- Regular share accounts (35.2% awareness), IRA loans (39.1%) and share collateralized loans (46.1%) show substantial awareness gaps.
+- The distributions in @tbl-awareness-tests differ from equal thirds; this is not a direct test of whether awareness is adequate.
+- Prioritize product education for low-awareness services and conversion messaging for familiar but underused loans. Validate the surprising regular share account result against survey coding before acting.
+
+## R6 \| How effectively is EFCU operated?
+
+### Statement frequency and accuracy
+
+```{r}
+#| label: tbl-statements
+#| tbl-cap: "Statement frequency and accuracy distributions"
+a <- freq("q9_r",1:5,c("Never","Not often enough","About right","Very often","Too often"))
+b <- freq("q10_r",1:4,c("Poor","Fair","Good","Excellent"))
+kable(rbind(data.frame(Item="Frequency",a),data.frame(Item="Accuracy",b)))
+```
+
+77.3% say statement frequency is about right, but 22.7% want more frequent statements. Accuracy is rated good or excellent by 95.3%.
+
+## R6 \| Statement clarity and confidentiality
+
+```{r}
+#| label: tbl-clarity
+#| tbl-cap: "Valid yes/no responses (Q11 and Q12)"
+kable(rbind(data.frame(Item="Easy to understand",freq("q11_rc",1:2,c("Yes","No"))),data.frame(Item="Confidential",freq("q12_rc",1:2,c("Yes","No")))))
+```
+
+Statements are easy to understand for 97.7% of respondents. Only 69.8% of valid Q12 respondents believe accounts are confidential; 22 records have no answer. Strengthen communication about privacy safeguards.
+
+## R6 \| Chi-square goodness-of-fit tests
+
+```{r}
+#| label: tbl-operations-chi
+#| tbl-cap: "Operational response distributions versus equal proportions"
+kable(rbind(chirow("q9_r","Statement frequency",1:5),chirow("q10_r","Statement accuracy",1:4),chirow("q11_rc","Statement clarity",1:2),chirow("q12_rc","Account confidentiality",1:2)))
+```
+
+The response distributions are significantly unequal under the assumed uniform benchmarks. The direction and practical meaning come from the descriptive results, not the chi-square statistic alone.
+
+## R6 \| Service and management ratings
+
+```{r}
+#| label: tbl-operations-t
+#| tbl-cap: "Operational ratings versus midpoint 3"
+ops <- c("q31","q32","q33","q34","q37_r")
+ops_labels <- c("Personnel confidentiality","Prompt loan processing","Services meet needs","Simple loan applications","Overall management")
+kable(do.call(rbind,lapply(seq_along(ops),function(i) trow(ops[i],ops_labels[i]))))
+```
+
+## R6 \| Favorable response distributions
+
+```{r}
+#| label: fig-operations
+#| fig-cap: "Percent of valid responses by rating group"
+#| fig-width: 10
+#| fig-height: 4.5
+op <- do.call(rbind,lapply(seq_along(ops),function(i) {n <- counts(ops[i],1:5); data.frame(Item=ops_labels[i],Group=c("Unfavorable","Neutral / average","Favorable"),Percent=100*c(sum(n[1:2]),n[3],sum(n[4:5]))/sum(n))}))
+op$Item <- factor(op$Item,levels=rev(ops_labels))
+ggplot(op,aes(Percent,Item,fill=Group))+geom_col()+scale_fill_manual(values=c("#197b78","#b8c7d4","#b76b57"))+labs(x="Percent",y=NULL,fill=NULL)+theme_minimal(base_size=13)+theme(legend.position="bottom")
+```
+
+## R6 \| Managerial insight
+
+- Overall management is rated good or excellent by 84.3% of valid respondents (mean = 4.07, t(120) = 16.12, p \< .001).
+- Personnel confidentiality is favorable for 78.1%, prompt processing for 60.2%, services meeting needs for 59.4%, and simple applications for 57.8%.
+- All five mean ratings exceed the midpoint significantly (see @tbl-operations-t).
+- Preserve strong overall service while improving application simplicity, processing transparency and product fit. Q12 and Q31 measure related but differently worded confidentiality perceptions; do not treat them as identical.
+
+## Recommendations
+
+| Priority | Action | Suggested measure |
+|------------------------|------------------------|------------------------|
+| Rate positioning | Benchmark APRs and savings yields; communicate comparisons | Rate awareness, loan inquiries |
+| Product education | Explain low-awareness accounts and loans | Awareness by product |
+| Loan conversion | Simplify applications and clarify eligibility | Application completion, funded loans |
+| Trust | Explain confidentiality safeguards | Favorable privacy ratings |
+| Member experience | Offer statement frequency options and collect feedback | Satisfaction and needs-fit ratings |
+
+## Limitations
+
+- Q2 and Q29 are absent; rate perceptions are indirect evidence, not observed motivations or causal effects.
+- Dataset has 128 records versus 123 usable returns described in the narrative.
+- Missing responses are excluded per item; denominators differ.
+- Uniform chi-square benchmarks and midpoint t-tests are analytical choices, not business targets. Ordinal ratings are treated as approximately interval for assigned t-tests.
+- Multiple tests are exploratory; no multiplicity correction is applied. Results describe this case sample, not necessarily current members.
+
+## Appendix \| Sources and publication
+
+- Case 31 — Employees Federal Credit Union, textbook pp. 705–709.
+- Instructor's Data Analysis Table — Research Questions, Case 31 Assignment Keys.
+- Instructor's Summary of Data Analysis for R1, R2, R5 and R6.
+- Cleaned SPSS file: Case 31 Data_efcu_4.sav.
+
+## Appendix \| GitHub Links
+
+- [GitHub Repository](https://github.com/mjshawell/IBM-6500)
+- [Published Reveal.js ](https://mjshawell.github.io/M11-Case31/Mickyas-Shawel-IC11-2-Case31.html)[Presentation](https://mjshawell.github.io/Mickyas-Shawel-IC11-2-Case31.html)
+
+## Appendix \| Reproducibility
+
+```{r}
+#| echo: true
+#| eval: false
+# Example of assigned tests
+stats::t.test(as.numeric(d$q7_r), mu = 3)
+stats::chisq.test(counts("q13_r", 1:3))
+```
+
+The QMD contains all import, recoding, descriptive, inferential and visualization code. Render from the project root with the supplied dataset in `data/`.
