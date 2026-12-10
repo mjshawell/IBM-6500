@@ -1,0 +1,156 @@
+---
+title: "M11 | Mediation and Moderation"
+subtitle: "Article reading and summary — Baron and Kenny (1986)"
+author: "Mickyas Shawel"
+date: "2026-12-10"
+format:
+  html:
+    toc: true
+    number-sections: true
+    embed-resources: true
+    theme: cosmo
+    css: styles.css
+---
+
+# Article:
+
+Baron, R. M., & Kenny, D. A. (1986). The moderator–mediator variable distinction in social psychological research: Conceptual, strategic, and statistical considerations. *Journal of Personality and Social Psychology, 51*(6), 1173–1182. [DOI](https://doi.org/10.1037/0022-3514.51.6.1173).
+
+# Reading summary: conceptual and strategic distinctions
+
+The article is a methodological and theoretical discussion, not a new empirical experiment. Its three goals are to distinguish the roles of third variables, explain their implications for theory and research design, and provide analytical procedures for separate and combined models (pp. 1173, 1181).
+
+Moderators identify conditions under which a predictor is more or less effective. Mediators represent intervening mechanisms. Neither distinction depends on whether a variable is measured or manipulated, or whether it is a person-level or situational variable (pp. 1173–1174, 1178).
+
+## The nature of moderators (pp. 1174–1176)
+
+Figure 1 represents three paths to the outcome: predictor, moderator and their product. The interaction is the relevant test of moderation; significant main effects are not required. The authors prefer independence between moderator and predictor for clear interpretation, rather than treating this as a universal requirement.
+
+| Case | Predictor | Moderator | Recommended analysis |
+|------------------|------------------|------------------|------------------|
+| 1 | Dichotomous | Dichotomous | 2 × 2 ANOVA; test interaction before simple effects |
+| 2 | Continuous | Dichotomous | Compare unstandardized regression slopes across groups |
+| 3 | Dichotomous | Continuous | Product-term regression; specify the functional form |
+| 4 | Continuous | Continuous | Product-term regression, with nonlinear terms if theoretically justified |
+
+In Case 2, correlations can differ because of restricted predictor variance or differing outcome measurement error rather than genuine slope differences. Differential predictor reliability can also bias slopes. Figure 2 (p. 1175) illustrates linear, quadratic and step-shaped changes in the predictor effect. For quadratic moderation the authors include the moderator squared and its interaction with the predictor; for a step pattern they discuss a theoretically specified threshold. Measurement error in product terms can reduce statistical power (p. 1176).
+
+## The nature of mediators (pp. 1176–1177)
+
+Figure 3 depicts a causal chain with a predictor-to-mediator path, mediator-to-outcome path and direct predictor-to-outcome path. The authors trace the idea to stimulus–organism–response models and emphasize the explanatory process between input and output. They recognize that multiple mechanisms may operate, making a reduction in the direct effect more realistic than its elimination.
+
+Their historical testing procedure estimates three separate regressions: mediator on predictor; outcome on predictor; outcome on both predictor and mediator. The predicted associations must hold and the predictor coefficient should decline in the third equation. They caution that predictor–mediator correlation can reduce power through multicollinearity, so coefficient magnitudes matter as well as significance.
+
+The article discusses the Sobel approximation for the indirect effect. With path estimates a and b and their standard errors, the approximate standard error is the square root of the sum of b² times the variance of a and a² times the variance of b. The fuller expression on p. 1177 includes the product of the two variances; Sobel omits that term.
+
+The authors identify two assumptions of their regression mediation model: no measurement error in the mediator and no feedback from outcome to mediator. Mediator measurement error can attenuate its estimated effect and inflate the remaining predictor effect when paths are positive. Multiple indicators and latent-variable structural modeling are suggested to address measurement error; experimental manipulations and two-stage least squares are discussed for feedback.
+
+## Strategic and operational implications (pp. 1178–1179)
+
+The authors suggest moderation when a predictor–outcome relationship is weak or inconsistent across settings, and mediation when a relationship calls for a mechanism. A moderator can guide discovery of a mediator, while a mediator can suggest an intervention that changes the conditions under which an effect occurs. For example, perceived control as a mechanism linking crowding to performance can motivate environmental changes that increase controllability.
+
+An experimental manipulation of control can test moderation, but a mediation claim about perceived control requires an independent assessment of that construct. Converging measures strengthen construct validity. A manipulation check alone is not equivalent to establishing a mediating mechanism.
+
+## Combining mediation and moderation (p. 1179)
+
+Figure 4 combines manipulated control (C), stressor (S), perceived control (P) and outcome (O). The article proposes three stages:
+
+1.  Regress O on C, S and CS to test the experimental main effects and interaction.
+2.  Regress P on C, S and CS, then regress O on C, S, P and CS to investigate perceived control as a mediator.
+3.  Add PS to the outcome regression to examine whether the perceived-control interaction accounts for the manipulated-control interaction.
+
+Mediated moderation occurs when an interaction operates through a mediator: CS predicts P, P predicts O, and the CS coefficient is reduced. The authors also discuss how PS can account for the CS interaction. Moderated mediation occurs when the mediational effect differs across levels of another variable; the article illustrates this possibility by adding CP to the outcome equation.
+
+## Applications (pp. 1179–1181)
+
+- **Personal control and crowding:** manipulating the availability of control is insufficient to establish perceived control as a mediator without measuring it and testing its links to the stressor and outcome.
+- **Behavioral intention and behavior:** in the theory of reasoned action, intentions mediate effects of attitudes and norms on behavior. Factors changing the intention–behavior relationship should instead be tested as moderators using interaction terms.
+- **Attitudes and personality traits:** self-monitoring and self-consciousness can help explain when dispositions predict behavior; investigating attention or impression management can identify underlying mechanisms.
+
+The combined approach moves beyond identifying who behaves differently toward explaining the processes that produce those differences.
+
+# Statistical reference and supplementary notation
+
+## Moderation
+
+A moderator answers a conditional question: when, or for whom, does a relationship differ? In a linear regression, include both main effects and their product.
+
+$$Y=\beta_0+\beta_1X+\beta_2W+\beta_3XW+\epsilon$$\$\$Y=\\beta_0+\\beta_1X+\\beta_2W+\\beta_3XW+\\epsilon\$\$
+
+The conditional slope of X is $\beta_1+\beta_3W$. Test the interaction coefficient rather than comparing whether separate subgroup p-values happen to be significant. Centering continuous predictors can make the main effects easier to interpret, but does not itself create an interaction.
+
+## Mediation
+
+A mediator answers a mechanism question: through what intermediate process might X influence Y?
+
+``` text
+X ---- a ----> M ---- b ----> Y
+ \------------- c' --------->/
+```
+
+A simple additive linear model can be expressed as:
+
+$$M=i_M+aX+e_M$$
+
+$$Y=i_Y+c'X+bM+e_Y$$
+
+$$Y=i_T+cX+e_T$$
+
+Here a describes the X–M association, b the M–Y association conditional on X, c the total association and c-prime the direct association. Under compatible linear specifications using the same observations and covariates, the indirect effect is ab and c = c-prime + ab.
+
+## Historical procedure and contemporary caution (supplementary guidance)
+
+The traditional causal-steps approach associated with Baron and Kenny examines the total relationship, the predictor–mediator relationship, and the mediator–outcome relationship conditional on the predictor, followed by the reduction in the direct coefficient. Modern practice does not require a significant total effect before examining an indirect effect. A nonsignificant direct effect does not prove complete mediation. Estimate the indirect effect and its uncertainty directly, often using a bootstrap confidence interval. Neither regression nor a bootstrap establishes causality without defensible temporal ordering and identification assumptions.
+
+| Feature        | Mediation              | Moderation                        |
+|------------------------|------------------------|------------------------|
+| Question       | How or why?            | When or for whom?                 |
+| Main quantity  | Indirect effect ab     | Interaction coefficient           |
+| Third variable | Intermediate mechanism | Condition changing a relationship |
+| Interpretation | Proposed pathway       | Conditional association           |
+
+# Application to digital marketing and the CEP
+
+The following are hypothetical examples, not empirical findings from CVRx.
+
+**Mediation:** Salesforce training (X) may improve perceived ease of use (M), which may subsequently increase engagement (Y). Measure training before the mediator and the mediator before engagement where possible. Consider prior engagement and other plausible confounders.
+
+**Moderation:** Employee tenure (W) may change the association between training (X) and subsequent engagement (Y). A training-by-tenure interaction would test this hypothesis. Plot predicted engagement across meaningful tenure values with uncertainty intervals.
+
+These designs address different managerial questions: mediation helps identify possible intervention mechanisms; moderation helps identify groups for whom an intervention may work differently. Neither example has been tested here.
+
+# R reference code
+
+The following templates assume a future data frame named `dat` with appropriately measured variables. They are intentionally not executed; no dataset is required for this reading assignment.
+
+``` r
+# Moderation: test the interaction and inspect conditional predictions
+fit_mod <- lm(engagement ~ training * tenure, data = dat)
+summary(fit_mod)
+
+# Mediation: use a common complete-case sample
+vars <- c("training", "ease_of_use", "engagement")
+d <- na.omit(dat[vars])
+fit_a <- lm(ease_of_use ~ training, data = d)
+fit_b <- lm(engagement ~ training + ease_of_use, data = d)
+fit_c <- lm(engagement ~ training, data = d)
+indirect <- coef(fit_a)["training"] * coef(fit_b)["ease_of_use"]
+indirect
+# For inference, estimate a suitable indirect-effect confidence interval.
+```
+
+# Key takeaways for future reference
+
+Before selecting a model, define the theoretical role of each variable. Specify measurement timing, assess data quality, and distinguish statistical associations from causal claims. Report estimates and uncertainty, not merely significance labels. A variable can serve different roles in different theoretical models; the choice depends on the research question.
+
+# References
+
+Baron, R. M., & Kenny, D. A. (1986). The moderator–mediator variable distinction in social psychological research: Conceptual, strategic, and statistical considerations. *Journal of Personality and Social Psychology, 51*(6), 1173–1182. <https://doi.org/10.1037/0022-3514.51.6.1173>.
+
+# Appendix
+
+## Project links
+
+- [GitHub repository](https://github.com/mjshawell/IBM-6500)
+
+- [GitHub Pages study note](https://mjshawell.github.io/IBM-6500/Shawel-Mickyas-M11-Mediation-Moderation.html)
