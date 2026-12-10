@@ -1,0 +1,270 @@
+---
+title: "Confirmatory Factor Analysis in R: Study Note"
+author: "Mickyas Shawel"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    embed-resources: true
+    theme: cosmo
+    code-copy: true
+    css: styles.css
+execute:
+  echo: true
+  warning: true
+  message: false
+---
+
+# Introduction
+
+CFA tests a prespecified measurement structure, whereas EFA investigates plausible structures without fixing the same pattern of loadings in advance. In this study note I examine whether responses to the SPSS Anxiety Questionnaire can be represented by one or several latent constructs. The models follow the [UCLA seminar](https://stats.oarc.ucla.edu/r/seminars/rcfa/). This is a worked study draft to accompany the video, not a record of having watched it.
+
+# Data and software
+
+```{r}
+library(haven)
+library(lavaan)
+stopifnot(file.exists('data/SAQ.sav'))
+raw <- read_sav('data/SAQ.sav')
+items <- sprintf('q%02d', 1:8)
+stopifnot(all(items %in% names(raw)))
+dat <- as.data.frame(lapply(raw[items], as.numeric))
+str(dat)
+head(dat)
+colSums(is.na(dat))
+dat <- na.omit(dat)
+nrow(dat)
+round(cor(dat), 2)
+round(cov(dat), 2)
+```
+
+The numeric conversion retains original response coding. Complete cases are used consistently for comparisons. The seminar treats items as continuous and uses maximum likelihood; an ordinal estimator is a useful sensitivity analysis. The correlation matrix shows direction and strength of pairwise relationships; the covariance matrix retains the original measurement units. In particular, q06 and q07 have correlation `r round(cor(dat$q06,dat$q07),2)`, while q03 and q04 have correlation `r round(cor(dat$q03,dat$q04),2)`. Negative relationships may reflect item wording or coding, and do not by themselves invalidate an item.
+
+# CFA concepts
+
+The measurement equation is $y_j=\tau_j+\lambda_j\eta+\epsilon_j$. Here the item intercept is $\tau_j$, the loading is $\lambda_j$, the common factor is $\eta$, and the item-specific residual is $\epsilon_j$. The covariance structure is
+
+$$\Sigma(\theta)=\Lambda\Psi\Lambda^T+\Theta.$$
+
+The loading matrix links factors to items, the factor covariance matrix describes shared latent variation, and the residual covariance matrix represents unexplained item variation. CFA estimates parameters so the implied covariance matrix approximates the observed matrix.
+
+```{mermaid}
+flowchart TD
+  F((SPSS anxiety)) -->|loading| A[q03]
+  F -->|loading| B[q04]
+  F -->|loading| C[q05]
+  E1((Residual)) --> A
+  E2((Residual)) --> B
+  E3((Residual)) --> C
+```
+
+## Identification
+
+For a covariance-only model with $p$ indicators, there are $p(p+1)/2$ unique moments. Degrees of freedom equal moments minus independent free parameters. With three items there are six moments. Three loadings, three residual variances and one factor variance give seven unknowns before scale identification. Fixing one loading or the factor variance gives six free parameters when residual covariances are zero. Negative df implies under-identification; zero df means just-identified if the model is otherwise identified; positive df permits fit testing but does not guarantee identification.
+
+# Three-item one-factor CFA
+
+```{r}
+m1a <- 'f =~ q03 + q04 + q05'
+m1b <- 'f =~ NA*q03 + q04 + q05
+        f ~~ 1*f'
+fit_marker <- cfa(m1a, data=dat)
+fit_variance <- cfa(m1b, data=dat)
+summary(fit_marker, standardized=TRUE, fit.measures=TRUE)
+summary(fit_variance, standardized=TRUE, fit.measures=TRUE)
+```
+
+The operator `=~` defines a factor measured by the listed items. The marker method fixes the first loading to one; variance standardization instead fixes the factor variance to one and frees the first loading. Both set the factor scale without changing the implied covariance structure.
+
+```{r}
+show_parameters <- function(fit) {
+  p <- parameterEstimates(fit, standardized=TRUE)
+  knitr::kable(p[p$op %in% c('=~','~~'), c('lhs','op','rhs','est','se','pvalue','std.all')], digits=3)
+}
+show_parameters(fit_marker)
+show_parameters(fit_variance)
+round(fitted(fit_marker)$cov, 3)
+round(fitted(fit_variance)$cov, 3)
+max(abs(fitted(fit_marker)$cov-fitted(fit_variance)$cov))
+```
+
+Standardized loadings describe the direction and strength of the item-factor relationship. For a simple standardized measurement model, the squared loading is the proportion of item variance explained. Residual variance is the remaining variation. With df = `r fitMeasures(fit_marker,'df')`, exact fit is not independent evidence of validity.
+
+# Eight-item one-factor CFA
+
+```{r}
+m8 <- 'f =~ q01 + q02 + q03 + q04 + q05 + q06 + q07 + q08'
+fit8 <- cfa(m8, data=dat, std.lv=TRUE)
+summary(fit8, standardized=TRUE, fit.measures=TRUE)
+show_parameters(fit8)
+```
+
+## Model fit
+
+```{r}
+indices <- c('chisq','df','pvalue','cfi','tli','rmsea','rmsea.ci.lower','rmsea.ci.upper','srmr','aic','bic')
+fit_table <- function(models) {
+  knitr::kable(as.data.frame(t(sapply(models, fitMeasures, fit.measures=indices))), digits=3)
+}
+fit_table(list('Eight-item one factor'=fit8))
+```
+
+Chi-square tests exact covariance fit and is sensitive to sample size. CFI compares improvement over an independence baseline; TLI additionally accounts for complexity. RMSEA measures approximate misfit per degree of freedom; SRMR summarizes standardized residual discrepancies. Common reference points are CFI/TLI near .95, RMSEA near or below .06 and SRMR below .08, not universal rules. The eight-item model has CFI `r round(fitMeasures(fit8,'cfi'),3)` and RMSEA `r round(fitMeasures(fit8,'rmsea'),3)`. Examine these together with the loadings rather than accepting a model on one index alone.
+
+```{r}
+p8 <- standardizedSolution(fit8)
+knitr::kable(p8[p8$op=='=~',c('rhs','est.std','se','pvalue')],digits=3)
+```
+
+The smallest absolute standardized loading belongs to `r p8$rhs[p8$op=='=~'][which.min(abs(p8$est.std[p8$op=='=~']))]`. Weak loadings warrant examination of item content and coding before removal.
+
+# Two-factor CFA
+
+The UCLA examples omit q02 and distinguish SPSS anxiety (f1) from attribution bias (f2). To make fit comparisons fair, I also estimate a seven-item one-factor baseline.
+
+```{r}
+m7 <- 'f =~ q01 + q03 + q04 + q05 + q08 + q06 + q07'
+m_two <- 'f1 =~ q01 + q03 + q04 + q05 + q08
+          f2 =~ q06 + q07'
+fit7 <- cfa(m7, data=dat, std.lv=TRUE)
+fit_uncor <- cfa(m_two, data=dat, std.lv=TRUE, orthogonal=TRUE)
+fit_cor <- cfa(m_two, data=dat, std.lv=TRUE)
+```
+
+## Uncorrelated factors
+
+```{r}
+summary(fit_uncor, standardized=TRUE, fit.measures=TRUE)
+show_parameters(fit_uncor)
+```
+
+The orthogonal model fixes the factor covariance to zero. This is a substantive restriction: it assumes the two constructs do not covary.
+
+## Correlated factors
+
+```{r}
+summary(fit_cor, standardized=TRUE, fit.measures=TRUE)
+show_parameters(fit_cor)
+lavInspect(fit_cor,'cor.lv')
+```
+
+The estimated factor correlation is `r round(lavInspect(fit_cor,'cor.lv')[1,2],3)`. Allowing a covariance recognizes that distinct constructs can still share variation.
+
+## Comparison
+
+```{r}
+fit_table(list('Seven-item one factor'=fit7, 'Uncorrelated two factors'=fit_uncor, 'Correlated two factors'=fit_cor))
+lavTestLRT(fit_uncor, fit_cor)
+```
+
+The nested test evaluates whether freeing the factor covariance improves fit. Its p-value is `r format.pval(lavTestLRT(fit_uncor,fit_cor)[2,'Pr(>Chisq)'],digits=3)`. Compare the seven-item models on the same indicators; do not use a likelihood-ratio test between the one-factor and correlated two-factor models because the factor correlation at unity is a boundary case. The eight-item model is reported separately because it includes q02.
+
+# Second-order CFA
+
+```{r}
+m_higher <- 'f1 =~ q01 + q03 + q04 + q05 + q08
+             f2 =~ q06 + q07
+             f3 =~ 1*f1 + 1*f2
+             f3 ~~ f3'
+fit_higher <- cfa(m_higher, data=dat)
+summary(fit_higher, standardized=TRUE, fit.measures=TRUE)
+show_parameters(fit_higher)
+fit_table(list('Correlated two factors'=fit_cor,'Second order'=fit_higher))
+```
+
+The higher-order factor represents general anxiety underlying the two first-order factors. Both higher-order loadings are fixed to one following UCLA's marker specification; this additional restriction is needed because only two first-order indicators are available. Similar fit does not establish a unique higher-order explanation. Inspect latent residual variances and standard errors before interpreting this model.
+
+## Model checks
+
+```{r}
+models <- list(marker=fit_marker, variance=fit_variance, eight=fit8, seven=fit7, orthogonal=fit_uncor, correlated=fit_cor, higher=fit_higher)
+knitr::kable(data.frame(model=names(models), converged=sapply(models,lavInspect,what='converged'), admissible=sapply(models,lavInspect,what='post.check')))
+```
+
+Convergence alone does not establish admissibility. Negative variances, correlations outside the permissible range or unreliable standard errors require investigation.
+
+# Practice questions and answers
+
+## 1. What is the difference between exploratory factor analysis and confirmatory factor analysis?
+
+EFA explores possible dimensions and loading patterns. CFA evaluates a theoretically specified pattern against observed covariances.
+
+## 2. What are the observed indicators and latent factors in the SAQ-8 example?
+
+The observed indicators are q01–q08. The initial latent construct is SPSS anxiety; the seven-item two-factor model separates SPSS anxiety from attribution bias. The higher-order model introduces overall anxiety.
+
+## 3. What do factor loadings represent?
+
+A loading is the expected change in an indicator per unit change in the factor. Standardized loadings express this in standard deviation units and, in the simple model, correspond to item-factor correlations.
+
+## 4. What do residual variances represent?
+
+They quantify indicator variability not explained by the specified common factors, including measurement error and item-specific variation.
+
+## 5. How many unique variances and covariances are available for a model with three observed indicators?
+
+Six: three variances and three distinct pairwise covariances, because the covariance matrix is symmetric.
+
+## 6. What is the difference between a fixed parameter and a free parameter?
+
+A fixed parameter is assigned a value in advance; a free parameter is estimated from the data, possibly subject to equality constraints.
+
+## 7. Why is a model with negative degrees of freedom under-identified?
+
+It has more independent unknowns than available observed moments, so the data cannot uniquely determine all parameters.
+
+## 8. Why does fixing one loading and setting residual covariances to zero help identify a model?
+
+Fixing one loading sets the factor scale. Setting three residual covariances to zero reduces the ten candidate parameters to six free parameters, matching the six observed moments.
+
+## 9. What is the difference between a just-identified model and an over-identified model?
+
+A just-identified model has zero degrees of freedom and can reproduce the observed moments exactly if admissible. An over-identified model has positive degrees of freedom and imposes testable restrictions.
+
+## 10. How should chi-square, CFI, TLI, and RMSEA be interpreted?
+
+Chi-square evaluates exact fit; CFI and TLI assess relative fit, with higher values generally preferable. RMSEA evaluates approximate misfit, with lower values preferable. Sample size, degrees of freedom, uncertainty and theory all matter.
+
+## 11. What is the difference between correlated and uncorrelated factors?
+
+Correlated factors allow a nonzero latent covariance; uncorrelated factors constrain it to zero. The estimated correlation in the correlated model is reported above.
+
+## 12. What does a second-order factor represent?
+
+It is a latent construct explaining shared variation among first-order latent factors, rather than directly measuring questionnaire items.
+
+## 13. Which model appears most theoretically and statistically appropriate based on the results?
+
+The correlated two-factor model is the seminar's preferred parsimonious interpretation of the seven-item structure. In this reproduction its CFI is `r round(fitMeasures(fit_cor,'cfi'),3)` and RMSEA is `r round(fitMeasures(fit_cor,'rmsea'),3)`. The second-order model requires extra identification assumptions and equivalent fit cannot distinguish the two explanations. This recommendation remains conditional on admissibility and theoretical support.
+
+## 14. What additional information would you want before making a final decision about the measurement model?
+
+I would review item wording and reverse coding, reliability, convergent and discriminant validity, residual patterns, ordinal-estimator sensitivity, and replication in an independent sample. I would also seek more indicators for the second factor and test measurement invariance across relevant groups.
+
+# Summary of important lessons
+
+CFA links measurement theory to empirical covariance patterns. Identification must precede interpretation, and good global fit is not sufficient evidence of validity. In marketing research, these principles can help evaluate multi-item measures of perceived usefulness, trust or adoption attitudes before using them in structural models.
+
+# References
+
+- UCLA OARC. [Confirmatory Factor Analysis in R with lavaan](https://stats.oarc.ucla.edu/r/seminars/rcfa/).
+- UCLA OARC. [SAQ dataset](https://stats.idre.ucla.edu/wp-content/uploads/2018/05/SAQ.sav).
+- [lavaan documentation](https://lavaan.ugent.be/).
+- [haven documentation](https://haven.tidyverse.org/).
+
+# Appendix
+
+## Project links
+
+- [GitHub repository](https://github.com/mjshawell/IBM-6500)
+- [GitHub Pages study note](https://mjshawell.github.io/IBM-6500/M11-CFA/Shawel-Mickyas-M11-CFA-Study-Note.html)
+
+Proposed publication location; verify after pushing.
+
+## Session information
+
+```{r}
+sessionInfo()
+```
