@@ -1,0 +1,144 @@
+---
+title: "Case 31 | Member attitudes and residence"
+subtitle: "IC — Summary of Data Analysis: R3, R6, R4a, R4b and R4c"
+author: "Mickyas Shawel"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    embed-resources: true
+    theme: cosmo
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+## Background and analytical approach
+
+EFCU seeks to understand member perceptions amid a low loan/share ratio and surplus funds. The case describes a mail survey of 300 randomly selected members, with 123 usable returns; the supplied cleaned file contains 128 records (57 headquarters-area and 71 elsewhere). The discrepancy is unresolved; all 128 records are retained, ignoring the saved filter flag. Missing values are excluded per analysis. Q12 code 3 is treated as no answer (22 records). Q11/Q12 are recoded to valid yes/no responses. Tests are two-sided at .05; multiple comparisons are exploratory. Equal category proportions are the assumed goodness-of-fit benchmark, not a service target. Welch tests do not require equal variances. Sparse cross-tabs are flagged and interpreted cautiously. Independence is assumed from the survey design; bounded ordinal ratings are treated as interval where the instructor specifies t-tests.
+
+The supplied employee composite exactly equals the average of Q3–Q6. Its use follows the instructor key; previous factor/reliability results were not available for verification, so composite conclusions are conditional. Operational items are retained separately rather than assuming a common construct.
+
+```{r}
+#| label: setup
+library(haven)
+library(knitr)
+d <- read_sav("data/Case31.sav")
+names(d) <- tolower(names(d))
+d <- as.data.frame(lapply(d, as.numeric))
+for (v in c("q11", "q12")) d[[v]][!d[[v]] %in% 1:2] <- NA
+stopifnot(all.equal(d$att_employee, rowMeans(d[paste0("q",3:6)])))
+pf <- function(p) format.pval(p, digits=3, eps=.001)
+one <- function(v) {
+ x <- na.omit(d[[v]]); z <- t.test(x, mu=3)
+ data.frame(Item=v,N=length(x),Mean=mean(x),SD=sd(x),t=unname(z$statistic),df=unname(z$parameter),p=pf(z$p.value),Lower=z$conf.int[1],Upper=z$conf.int[2])
+}
+ind <- function(v) {
+ a <- na.omit(d[[v]][d$q38==1]); b <- na.omit(d[[v]][d$q38==2]); z <- t.test(a,b)
+ data.frame(Item=v,HQ_n=length(a),HQ_mean=mean(a),Else_n=length(b),Else_mean=mean(b),t=unname(z$statistic),df=unname(z$parameter),p=pf(z$p.value),Lower=z$conf.int[1],Upper=z$conf.int[2])
+}
+gof <- function(v,lev) {
+ n <- table(factor(d[[v]],levels=lev)); z <- chisq.test(n)
+ data.frame(Item=v,Counts=paste(n,collapse="/"),N=sum(n),Chi2=unname(z$statistic),df=unname(z$parameter),p=pf(z$p.value))
+}
+cross <- function(v) {
+ n <- table(d$q38,d[[v]]); z <- chisq.test(n,correct=FALSE); pct <- prop.table(n,1)*100
+ data.frame(Item=v,Codes=paste(colnames(n),collapse="/"),HQ_counts=paste(n[1,],collapse="/"),Else_counts=paste(n[2,],collapse="/"),HQ_pct=paste(round(pct[1,],1),collapse="/"),Else_pct=paste(round(pct[2,],1),collapse="/"),Chi2=unname(z$statistic),df=unname(z$parameter),p=pf(z$p.value),Min_expected=min(z$expected))
+}
+show <- function(fun,vs) kable(do.call(rbind,lapply(vs,fun)),digits=2)
+```
+
+## R3 — Employee proficiency: descriptive statistics and one-sample t-tests
+
+Ratings use 1 = strongly disagree, 5 = strongly agree; reference = 3 (uncertain).
+
+```{r}
+#| label: tbl-analysis-1
+#| tbl-cap: "R3 — Employee proficiency: descriptive statistics and one-sample t-tests"
+show(one,c("q3","q4","q5","q6","att_employee"))
+```
+
+As shown in @tbl-analysis-1, employees are viewed favorably overall (M = 4.21, 95% CI 4.10–4.31, t(127) = 22.95, p \< .001). Courtesy is strongest (4.35); availability and professionalism are lowest (both 4.08), though still positive. Preserve courteous service and investigate availability bottlenecks.
+
+## R6 — Operational effectiveness: frequencies and chi-square goodness-of-fit
+
+Counts follow ascending codes: Q9r never/not often enough/about right/very often/too often; Q10r poor/fair/good/excellent; Q11/Q12 yes/no.
+
+```{r}
+#| label: tbl-analysis-2
+#| tbl-cap: "R6 — Operational effectiveness: frequencies and chi-square goodness-of-fit"
+kable(rbind(gof("q9_r",1:5),gof("q10_r",1:4),gof("q11",1:2),gof("q12",1:2)),digits=2)
+```
+
+As shown in @tbl-analysis-2, most members (77.3%) receive statements about as often as desired; 22.7% want them more frequently. Accuracy is good or excellent for 95.3%, and 97.7% find statements clear. Confidentiality is less reassuring: 69.8% of 106 valid respondents say yes, and 30.2% say no. All distributions differ from equal proportions (p \< .001). Improve privacy communication and offer flexible statement frequency.
+
+## R6 — Operational effectiveness: one-sample t-tests
+
+Q31–Q34 use agreement ratings; Q37r ranges from very poor (1) to excellent (5). Reference = 3.
+
+```{r}
+#| label: tbl-analysis-3
+#| tbl-cap: "R6 — Operational effectiveness: one-sample t-tests"
+show(one,c("q31","q32","q33","q34","q37_r"))
+```
+
+As shown in @tbl-analysis-3, overall management is rated positively (M = 4.07); all five ratings exceed the midpoint (p \< .001). Application simplicity is weakest (3.46), followed by services meeting needs (3.59). Simplifying loan forms and reviewing service fit are practical priorities.
+
+## R4a — Employee proficiency by residence: independent-samples t-test
+
+HQ = Q38 code 1; elsewhere = code 2. Confidence interval is for HQ minus elsewhere.
+
+```{r}
+#| label: tbl-analysis-4
+#| tbl-cap: "R4a — Employee proficiency by residence: independent-samples t-test"
+show(ind,"att_employee")
+```
+
+As shown in @tbl-analysis-4, hQ members rate employees slightly higher (4.28 vs. 4.14), but evidence of a residence difference is insufficient (p = .195). This does not establish equivalence; maintain service standards across locations.
+
+## R4b — Service awareness by residence: cross-tabulations and chi-square independence
+
+Awareness recodes: 1 unaware, 2 aware but not used, 3 aware and used. Counts and row percentages follow displayed codes. Empty categories are omitted from independence tests.
+
+```{r}
+#| label: tbl-analysis-5
+#| tbl-cap: "R4b — Service awareness by residence: cross-tabulations and chi-square independence"
+show(cross,paste0("q",13:26,"_r"))
+```
+
+As shown in @tbl-analysis-5, none of the 14 Pearson tests reaches .05. Awareness gaps nevertheless exist in both locations: regular share accounts are unknown to 59.6% of HQ and 69.0% of elsewhere respondents; IRA loans are unknown to 63.2% and 59.2%, respectively. Validate these surprising results against source coding before campaign decisions. Sparse cells limit several tests; do not infer equivalence.
+
+## R4c — Operational effectiveness by residence: independent-samples t-tests
+
+Q9r is frequency, not a monotonic satisfaction score; Q10r is accuracy. Other ratings are as above.
+
+```{r}
+#| label: tbl-analysis-6
+#| tbl-cap: "R4c — Operational effectiveness by residence: independent-samples t-tests"
+show(ind,c("q9_r","q10_r","q31","q32","q33","q34","q37_r"))
+```
+
+As shown in @tbl-analysis-6, application simplicity is rated lower near headquarters (3.28 vs. 3.61; t = -2.28, p = .025). This is an exploratory unadjusted result and does not survive Holm adjustment across seven tests (adjusted p approximately .175). Other comparisons are not significant. Investigate application friction before changing processes.
+
+## R4c — Operational effectiveness by residence: chi-square independence
+
+Codes 1 = yes, 2 = no. Percentages exclude missing responses.
+
+```{r}
+#| label: tbl-analysis-7
+#| tbl-cap: "R4c — Operational effectiveness by residence: chi-square independence"
+show(cross,c("q11","q12"))
+```
+
+As shown in @tbl-analysis-7, statement clarity is high in both groups (96.5% vs. 98.6%); sparse cells make Pearson inference unreliable. Account confidentiality is affirmed by 63.3% of HQ versus 75.4% elsewhere (p = .173). The difference is descriptive, not statistically established. Review privacy concerns across both groups.
+
+## Conclusion
+
+Employee proficiency is a strength. Operational perceptions are generally positive, with opportunities to simplify loan applications, clarify confidentiality practices and improve product education. Residence differences are mostly inconclusive; the application simplicity result warrants follow-up rather than a definitive location-specific conclusion.
+
+## Appendix — Submission links and sources
+
+- [GitHub repository](https://github.com/mjshawell/IBM-6500) (
+- [GitHub Pages report](https://mjshawell.github.io/IBM-6500/Shawel-Mickyas-Case31-R3-R6-R4.html)
+- Sources: Case 31, Employees Federal Credit Union, pp. 705–709; cleaned Case 31 SPSS dataset; instructor Data Analysis Table — Assignment Keys; Summary of Data Analysis in R for R3, R6 and R4.
