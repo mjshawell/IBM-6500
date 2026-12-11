@@ -1,0 +1,173 @@
+---
+title: "Case 31: Reliability and Factor Analysis"
+author: "Mickyas Shawel"
+format:
+  html:
+    toc: true
+    number-sections: true
+    embed-resources: true
+execute:
+  warning: true
+  message: false
+---
+
+# Introduction
+
+This report evaluates the measurement quality of R3 (attitudes toward employee proficiency) and R6 (operational effectiveness) in the Employees Federal Credit Union case. Only Q3–Q6 and Q31–Q34 are included. The objective is to determine whether composite scales are defensible, not to answer the substantive research questions.
+
+# Data and methods
+
+Case 31 Data_efcu_4 SPSS file contains 128 records. All 128 have complete responses on both scales; the case narrative reports 123 valid returns, a discrepancy that cannot be reconciled from the supplied file. No records were removed without an explicit exclusion rule. Items are coded on a 1–5 agreement scale in the same direction. Pearson correlations, KMO, Bartlett's test, eigenvalues, unrotated PCA, one-factor minimum residual EFA and raw/standardized alpha are used. Reference guidelines are KMO ≥ .60, alpha ≥ .70 and eigenvalues \> 1; these are heuristics rather than absolute rules. The one-factor EFA is a diagnostic of the proposed composite, not a forced final model.
+
+```{r}
+source("analysis.R")
+```
+
+# R3 — Employee proficiency
+
+## Measurement and factorability
+
+KMO = 0.775; Bartlett χ²(6) = 263.611, p = 5.05e-54. Raw alpha = 0.866; standardized alpha = 0.869.
+
+| Item |    Q3 |    Q4 |    Q5 |    Q6 |
+|------|------:|------:|------:|------:|
+| Q3   | 1.000 | 0.720 | 0.570 | 0.461 |
+| Q4   | 0.720 | 1.000 | 0.684 | 0.672 |
+| Q5   | 0.570 | 0.684 | 1.000 | 0.638 |
+| Q6   | 0.461 | 0.672 | 0.638 | 1.000 |
+
+## Factor extraction
+
+| Component | Eigenvalue | Variance (%) |
+|-----------|-----------:|-------------:|
+| 1         |      2.879 |        71.98 |
+| 2         |      0.555 |        13.87 |
+| 3         |      0.349 |         8.72 |
+| 4         |      0.217 |         5.43 |
+
+| Item                 | PCA loading | PCA h² |
+|----------------------|------------:|-------:|
+| Q3 — Courtesy        |       0.809 |  0.654 |
+| Q4 — Helpfulness     |       0.912 |  0.832 |
+| Q5 — Professionalism |       0.854 |  0.730 |
+| Q6 — Availability    |       0.815 |  0.664 |
+
+## Reliability
+
+| Item | Corrected item-total correlation | Alpha if deleted |
+|------|---------------------------------:|-----------------:|
+| Q3   |                            0.657 |            0.852 |
+| Q4   |                            0.823 |            0.785 |
+| Q5   |                            0.733 |            0.824 |
+| Q6   |                            0.673 |            0.853 |
+
+## Interpretation and composite decision
+
+The KMO and Bartlett results support factorability. One eigenvalue exceeds one and the first component explains 71.98% of total variance. All items have substantial positive loadings and deleting any item reduces alpha. The substantial communalities and single dominant dimension support convergent validity. The substantial communalities and single dominant dimension support convergent validity. Retain all four items and calculate their arithmetic mean (Att_Employee), requiring complete responses.
+
+## Reproducible R output
+
+```{r}
+show_scale(results$R3)
+```
+
+# R6 — Operational effectiveness
+
+## Measurement and factorability
+
+KMO = 0.496; Bartlett χ²(6) = 39.334, p = 6.15e-07. Raw alpha = 0.472; standardized alpha = 0.462.
+
+| Item |   Q31 |   Q32 |   Q33 |   Q34 |
+|------|------:|------:|------:|------:|
+| Q31  | 1.000 | 0.278 | 0.122 | 0.003 |
+| Q32  | 0.278 | 1.000 | 0.224 | 0.388 |
+| Q33  | 0.122 | 0.224 | 1.000 | 0.044 |
+| Q34  | 0.003 | 0.388 | 0.044 | 1.000 |
+
+## Factor extraction
+
+| Component | Eigenvalue | Variance (%) |
+|-----------|-----------:|-------------:|
+| 1         |      1.577 |        39.42 |
+| 2         |      1.034 |        25.85 |
+| 3         |      0.882 |        22.04 |
+| 4         |      0.508 |        12.69 |
+
+| Item                           | PCA loading | PCA h² |
+|--------------------------------|------------:|-------:|
+| Q31 — Confidentiality          |       0.512 |  0.263 |
+| Q32 — Prompt loan processing   |       0.844 |  0.712 |
+| Q33 — Services meet needs      |       0.483 |  0.233 |
+| Q34 — Simple loan applications |       0.608 |  0.369 |
+
+## Reliability
+
+| Item | Corrected item-total correlation | Alpha if deleted |
+|------|---------------------------------:|-----------------:|
+| Q31  |                            0.195 |            0.467 |
+| Q32  |                            0.495 |            0.144 |
+| Q33  |                            0.187 |            0.473 |
+| Q34  |                            0.229 |            0.445 |
+
+## Interpretation and composite decision
+
+KMO is below .50 despite significant Bartlett results. Two eigenvalues exceed one and the first component explains only 39.42% of total variance. Alpha is below .70, and deleting any single item does not remedy the problem. A one-factor minimum residual solution approaches a boundary for Q32, reinforcing caution. The weak communalities for several items and lack of a dominant dimension provide insufficient convergent validity. The weak communalities for several items and lack of a dominant dimension provide insufficient convergent validity. Do not create a composite or infer two stable factors from four items; retain Q31–Q34 separately for subsequent analysis.
+
+## Reproducible R output
+
+```{r}
+show_scale(results$R6)
+```
+
+# Combined factor analysis and discriminant validity
+
+All eight items are analyzed together to assess whether they distinguish the two intended constructs. The instructor's assignment explicitly requires this comparison. The complete-case sample is 128. KMO = 0.796; Bartlett χ²(28) = 360.099, p \< .001. Eigenvalues are 3.457, 1.266, 0.930, 0.851, 0.544, 0.404, 0.336, 0.212. The first two components account for 59.04% of total variance. A two-factor minimum-residual EFA with oblimin rotation is fitted to examine the proposed structure, not to assume it is valid.
+
+## Combined correlation matrix
+
+| Item |     Q3 |    Q4 |    Q5 |    Q6 |   Q31 |   Q32 |   Q33 |    Q34 |
+|------|-------:|------:|------:|------:|------:|------:|------:|-------:|
+| Q3   |  1.000 | 0.720 | 0.570 | 0.461 | 0.219 | 0.206 | 0.198 | -0.011 |
+| Q4   |  0.720 | 1.000 | 0.684 | 0.672 | 0.286 | 0.389 | 0.303 |  0.080 |
+| Q5   |  0.570 | 0.684 | 1.000 | 0.638 | 0.221 | 0.328 | 0.422 |  0.021 |
+| Q6   |  0.461 | 0.672 | 0.638 | 1.000 | 0.228 | 0.425 | 0.411 |  0.069 |
+| Q31  |  0.219 | 0.286 | 0.221 | 0.228 | 1.000 | 0.278 | 0.122 |  0.003 |
+| Q32  |  0.206 | 0.389 | 0.328 | 0.425 | 0.278 | 1.000 | 0.224 |  0.388 |
+| Q33  |  0.198 | 0.303 | 0.422 | 0.411 | 0.122 | 0.224 | 1.000 |  0.044 |
+| Q34  | -0.011 | 0.080 | 0.021 | 0.069 | 0.003 | 0.388 | 0.044 |  1.000 |
+
+## Rotated pattern and communalities
+
+The following numerical preview uses an independently fitted Python minimum-residual solution; R may differ slightly in rotation, factor ordering and signs.
+
+| Item | Employee factor | Operational factor | Communality |
+|------|----------------:|-------------------:|------------:|
+| Q3   |           0.758 |             -0.121 |       0.515 |
+| Q4   |           0.885 |              0.020 |       0.799 |
+| Q5   |           0.819 |             -0.010 |       0.664 |
+| Q6   |           0.699 |              0.140 |       0.587 |
+| Q31  |           0.244 |              0.144 |       0.109 |
+| Q32  |           0.020 |              0.989 |       0.995 |
+| Q33  |           0.382 |              0.083 |       0.178 |
+| Q34  |          -0.132 |              0.434 |       0.159 |
+
+The estimated factor correlation is 0.402. The Q32 communality approaches one, a boundary solution that further limits confidence in the second factor. R3 items cluster on the employee factor, but R6 items do not uniformly exhibit strong intended loadings. Therefore the combined analysis offers partial evidence of discriminant validity, not confirmation of two well-measured constructs. Inspect the R pattern matrix and communalities before final submission. R3 has stronger convergent validity and reliability; R6 lacks adequate evidence of a coherent single scale. Retain the R3 mean and analyze R6 items separately.
+
+## Reproducible combined R output
+
+```{r}
+show_combined(combined)
+```
+
+# Summary
+
+| Scale | Alpha | Decision                      |
+|-------|------:|-------------------------------|
+| R3    | 0.866 | Retain four-item mean         |
+| R6    | 0.472 | Analyze four items separately |
+
+# Appendix
+
+- [GitHub repository](https://github.com/mjshawell/IBM-6500)
+
+- [Planned GitHub Pages report](https://mjshawell.github.io/IBM-6500/Shawel-Mickyas-Case31-Reliability.html)
