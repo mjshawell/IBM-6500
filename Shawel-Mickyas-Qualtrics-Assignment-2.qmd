@@ -1,0 +1,59 @@
+---
+title: "Qualtrics Assignment 2"
+subtitle: "Social Media Opinion Leader: Experimental Design"
+author: "Mickyas Shawel"
+date: "2026-12-11"
+format:
+  html:
+    toc: true
+    number-sections: true
+    embed-resources: true
+---
+
+# Overview
+
+I imported the `.qsf` file into my Qualtrics account (project name: **Social Media Opinion Leader-Experimental Design**) and completed the four required tasks: random assignment to the two ad conditions, a fix for Q2.2, and three additional improvements. The Qualtrics project has not been shared with the instructor.
+
+# Task 1: Random assignment with Randomizer and Branch
+
+The survey has two between-subjects conditions: the `social_media_review` block (opinion-leader review video) and the `ads` block (ad video). The `DV` block is shown to everyone.
+
+**How it works in the Survey Flow**
+
+1.  Right after the embedded-data `id` element, a **Randomizer** presents **1 of 2** elements with **Evenly Present Elements** checked.
+2.  Each randomizer element is a *Set Embedded Data* step that sets `AdCondition` to either `SocialMediaReview` or `AdVideo`.
+3.  After the shared blocks (Cover Page, Overall Social Media Experience, External Information Source, Opinion Leaders), two **Branches** use the condition *Embedded Data `AdCondition` Is Equal to* the matching value. One branch contains `social_media_review` and the other contains `ads`.
+4.  `DV`, Purchasing Behavior, and Demographics follow for all participants.
+
+![Survey Flow, top half: embedded data `id`, Randomizer (1 of 2, evenly presented) and the two `AdCondition` assignments](images/flow-top.jpg){fig-alt="Top of the Qualtrics Survey Flow showing the Randomizer"}
+
+![Survey Flow, bottom half: the two Branches and the blocks shown to everyone](images/flow-bottom.jpg){fig-alt="Bottom of the Qualtrics Survey Flow showing the two Branches"}
+
+**Testing.** I ran the survey preview four times. The condition alternated across runs (review video, ad video, ad video, review video), and both conditions appeared, so participants are randomly assigned.
+
+# Task 2: Fixing Q2.2 with Carry Forward
+
+**Problem.** The original Q2.2 asked for total time on social media as a single-select question. That mixes platforms together and gives no platform-level usage.
+
+**Fix.**
+
+- I added a **multi-select** question first: *Which of the following social media platforms do you use? (Select all that apply)* with Facebook, Instagram, Twitter (X), Snapchat, TikTok, YouTube and Other. Response is forced so the next question never has an empty list.
+- I converted Q2.2 into a **matrix table** that uses **Carry Forward statements** from the selected choices of the platform question. Each respondent sees only their own platforms, with the five time-per-day options as the scale.
+- I placed a **page break** between the two questions, because Carry Forward needs the source answered on an earlier page. I removed the five hard-coded statements so only the carried-forward platforms appear.
+
+![Platform multi-select (top) and the Q2.2 matrix with Carry Forward statements (bottom)](images/q22-fix.jpg){fig-alt="Qualtrics editor showing the platforms question and the carry-forward matrix"}
+
+# Task 3: Additional improvements
+
+1.  **Fixed typos and wording.** The block name "Purchasing Behaivor" is now "Purchasing Behavior", and "What is you Ethnicity?" is now "What is your ethnicity?". Clean text looks more professional to respondents and keeps block names usable in exports and analysis.
+2.  **Ethnicity now allows multiple answers.** Many respondents identify with more than one group, so single-select forced them into an inaccurate answer. The question now says "select all that apply".
+3.  **Added "Prefer not to say" to the sex question.** The original had only two options. A decline option lowers the pressure to answer and reduces item non-response and misleading answers.
+
+![Demographics after the changes](images/demographics.jpg){fig-alt="Demographics questions after edits"}
+
+I also made the platform question a required response (see Task 2) so the Carry Forward matrix always has statements to display.
+
+# Appendix
+
+- GitHub repository: <https://github.com/mjshawell/IBM-6500>
+- Published HTML (GitHub Pages): <https://mjshawell.github.io/IBM-6500/Shawel-Mickyas-Qualtrics-Assignment-2.html>
