@@ -1,0 +1,115 @@
+---
+title: "M05-Visualizing Data with Tables for MSDM CEP"
+author: "Mickyas Shawel"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    toc-expand: 2
+    number-sections: true
+    code-link: true
+    code-fold: true
+    code-tools: true
+    code-overflow: wrap
+    embed-resources: true
+editor: visual
+execute:
+  freeze: auto
+  warning: false
+  message: false
+---
+
+## Summarize what you learned from the videos you watched.
+
+The module materials introduced a structured approach to creating tables in R. The lecture outlines emphasize starting with a data frame, transforming it with dplyr, and applying `gt()` to create a table. Titles, stubs, spanners, formatting, source notes and footnotes help communicate the meaning of each statistic. Saving a table as an object makes it reusable and allows it to be exported. The advanced resources introduce gtExtras as a way to incorporate compact graphics into tables. These notes reflect the supplied lecture outlines and practice examples; I should supplement them with my own observations from watching the videos.
+
+## What did you like about the gt and gtExtras packages demonstrated in the videos?
+
+I appreciate the ability to separate data preparation from presentation. GT lets me control labels, precision and layout without changing the underlying data, while gtExtras provides compact visual comparisons that reduce the need for separate figures. This is particularly valuable for marketing analytics reports where stakeholders need both exact numbers and an immediate sense of relative performance.
+
+## How do tables complement charts for data visualization?
+
+Charts communicate patterns quickly, whereas tables preserve exact values and provide context such as sample sizes and definitions. Combining them in a single table lets a reader compare groups visually and then inspect the precise statistics. Conditional coloring can draw attention to differences without replacing the numerical evidence.
+
+## Under what circumstances would you prefer to use tables rather than charts to visualize data?
+
+I would choose tables when readers need exact values, several metrics for each group, or methodological notes. For example, a Salesforce adoption comparison needs employee counts alongside login and update measures so that differences are interpreted with their denominators. Charts are preferable when the main purpose is to show a trend or a complex relationship.
+
+# Task 2 — Use CEP data and present descriptive statistics with gt and gtExtras
+
+The CVRx Salesforce workbook contains roster, login and opportunity field history records. This analysis supports the measurement of observed adoption behavior and exploration of differences across employee segments.
+
+## Data preparation
+
+- Observation window: April 1 through June 30, 2026 (recorded timestamps).
+- Include current active employees with latest roster records whose hire and role start dates are on or before April 1 and role end dates cover the window.
+- Standardize aliases; exclude Services and login applications containing integration; remove exact duplicate login rows.
+- Count distinct recorded login dates and field history rows excluding the `created` field. Field rows are not deduplicated because distinct edits can share the available fields.
+- Retain zero activity for eligible employees. Suppress groups smaller than five or combine them when their combined size reaches five.
+
+The reproducible preprocessing script `scripts/prepare.py` reads the original workbook locally and generates only aggregate CSVs. The included CSVs were calculated from the supplied workbook. The R code below uses these aggregates to build the presentation tables. The population is a retrospective cohort of current employees, not all employees working during the quarter. Tenure is the recorded roster bin, not necessarily tenure as of June 30.[^1]
+
+[^1]: The roster includes dates after the observation period. Current roster status and tenure may therefore reflect a later snapshot.
+
+```{r}
+#| label: setup
+source("scripts/tables.R")
+```
+
+## Descriptive tables
+
+::: panel-tabset
+### Employee role
+
+```{r}
+#| label: tbl-role
+#| tbl-cap: "Salesforce engagement by employee role"
+make_table("data/role.csv", "Role")
+```
+
+### Region
+
+```{r}
+#| label: tbl-region
+#| tbl-cap: "Salesforce engagement by region"
+make_table("data/region.csv", "Region")
+```
+
+### Tenure
+
+```{r}
+#| label: tbl-tenure
+#| tbl-cap: "Salesforce engagement by recorded tenure"
+make_table("data/tenure.csv", "Tenure")
+```
+:::
+
+## Interpretation
+
+```{r}
+#| echo: false
+role <- read.csv("data/role.csv")
+leader <- role[which.max(role$mean_logins), ]
+```
+
+The role comparison in @tbl-role covers `r sum(role$n)` eligible employees. The highest mean recorded login count is observed in the `r leader$group` group (`r round(leader$mean_logins, 2)` per employee). The median helps contextualize the mean, while active days and field updates provide additional indicators of engagement. Regional and tenure comparisons in @tbl-region and @tbl-tenure offer further segmentation. The tenure table excludes one small group, so its denominator differs from the role table.
+
+::: callout-note
+Login counts are behavioral proxies, not evidence of adoption quality, productivity or causal barriers. Job responsibilities, automated activity not identified by the filters, and roster timing may influence comparisons. No currency formatting is needed for these nonmonetary metrics.
+:::
+
+# Task 3 — Explain why the table is worth adding to the MSDM project report or presentation
+
+The tables provide a concise baseline for observed Salesforce activity and help identify segments for further investigation. The exact numbers, denominators and embedded bars make the comparisons accessible to both technical and managerial audiences. These descriptive results can guide follow-up survey questions and targeted engagement strategies, but should be combined with qualitative and survey evidence before drawing conclusions about barriers or recommending interventions.
+
+# Appendix — Clickable project links
+
+- [Course GitHub repository](https://github.com/mjshawell/IBM-6500) (intended destination; project upload not verified).
+- Published GitHub Pages report: pending authorization, rendering and publication; replace this line with the verified clickable report URL.
+
+## Learning resources
+
+- [GT reference](https://gt.rstudio.com/reference/index.html)
+- [GT case study](https://gt.rstudio.com/articles/case-study-gtcars.html)
+- [gtExtras plotting examples](https://jthomasmock.github.io/gtExtras/articles/plotting-with-gtExtras.html)
