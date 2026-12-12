@@ -1,0 +1,208 @@
+---
+title: "BigQuery SQL Basics"
+subtitle: "IBM 6500 | IC/CP-W04 Lecture 1"
+author: "Mickyas Shawel"
+format:
+  html:
+    embed-resources: true
+    toc: true
+    code-copy: true
+    theme: cosmo
+---
+
+## Overview
+
+This notebook documents ten BigQuery SQL examples from IBM 6500 Lecture 1 using the public GA4 obfuscated ecommerce dataset. SQL blocks are displayed, not executed by Quarto. Results are based on screenshots from BigQuery.
+
+## Query 1 — SELECT / FROM / LIMIT
+
+``` sql
+-- Query 1: SELECT / FROM / LIMIT
+SELECT event_date, event_name
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+LIMIT 20;
+```
+
+### Explanation and interpretation
+
+Preview 20 event records. Visible rows include page views, scrolls and engagement on November 19, 2020. Without ORDER BY, row order is not guaranteed.
+
+### BigQuery output
+
+![Query 1 results](screenshots/query-01.webp)
+
+## Query 2 — WHERE
+
+``` sql
+-- Query 2: WHERE
+SELECT event_date, event_name, user_pseudo_id
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+WHERE event_name = 'purchase'
+LIMIT 50;
+```
+
+### Explanation and interpretation
+
+Filter to purchase events. The output contains 50 records; visible dates are January 4, 2021. These are events, not necessarily unique customers.
+
+### BigQuery output
+
+![Query 2 results](screenshots/query-02.webp)
+
+## Query 3 — ORDER BY
+
+``` sql
+-- Query 3: ORDER BY
+SELECT event_date, event_timestamp, event_name
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+WHERE event_name = 'purchase'
+ORDER BY event_timestamp DESC
+LIMIT 20;
+```
+
+### Explanation and interpretation
+
+Sort purchase events by descending timestamp. The 20 returned records show the latest purchases; visible dates are January 31, 2021.
+
+### BigQuery output
+
+![Query 3 results](screenshots/query-03.webp)
+
+## Query 4 — TIMESTAMP_MICROS
+
+``` sql
+-- Query 4: TIMESTAMP_MICROS
+SELECT TIMESTAMP_MICROS(event_timestamp) AS event_time, event_name
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+ORDER BY event_timestamp DESC
+LIMIT 10;
+```
+
+### Explanation and interpretation
+
+Convert microsecond timestamps to readable UTC timestamps. Ten events occurred in the final minute of January 31, 2021. The event-name column is partly clipped in the screenshot.
+
+### BigQuery output
+
+![Query 4 results](screenshots/query-04.webp)
+
+## Query 5 — COUNT total events
+
+``` sql
+-- Query 5: COUNT total events
+SELECT COUNT(*) AS event_count
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201231';
+```
+
+### Explanation and interpretation
+
+Count all December 2020 event records: 1,612,725. This is not a count of unique users or sessions.
+
+### BigQuery output
+
+![Query 5 results](screenshots/query-05.webp)
+
+## Query 6 — COUNT purchase events
+
+``` sql
+-- Query 6: COUNT purchase events
+SELECT COUNT(*) AS purchase_events
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+WHERE event_name = 'purchase'
+  AND _TABLE_SUFFIX BETWEEN '20201201' AND '20201231';
+```
+
+### Explanation and interpretation
+
+Count December purchase events: 2,434, or approximately 0.151% of all events, not a conversion rate. The screenshot shows the purchase output while the editor displays the preceding query.
+
+### BigQuery output
+
+![Query 6 results](screenshots/query-06.webp)
+
+## Query 7 — GROUP BY events by day
+
+``` sql
+-- Query 7: GROUP BY events by day
+SELECT event_date, COUNT(*) AS events
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201231'
+GROUP BY event_date
+ORDER BY event_date;
+```
+
+### Explanation and interpretation
+
+Aggregate events by day. The output contains 31 dates. Visible counts include 71,804 on December 1, 42,828 on December 6 and 92,199 on December 8.
+
+### BigQuery output
+
+![Query 7 results](screenshots/query-07.webp)
+
+## Query 8 — GROUP BY top event types
+
+``` sql
+-- Query 8: GROUP BY top event types
+SELECT event_name, COUNT(*) AS events
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201231'
+GROUP BY event_name
+ORDER BY events DESC
+LIMIT 15;
+```
+
+### Explanation and interpretation
+
+Rank the 15 most frequent event types. Visible counts include 35,347 add-to-cart events, 18,177 checkout starts and 2,434 purchases. These aggregate counts do not establish a user-level funnel. Query 9 confirms the highest-ranked types.
+
+### BigQuery output
+
+![Query 8 results](screenshots/query-08.webp)
+
+## Query 9 — HAVING
+
+``` sql
+-- Query 9: HAVING
+SELECT event_name, COUNT(*) AS events
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201231'
+GROUP BY event_name
+HAVING COUNT(*) >= 50000
+ORDER BY events DESC;
+```
+
+### Explanation and interpretation
+
+Filter groups after aggregation. Seven event types qualify, led by page_view (477,520) and user_engagement (401,428). Together they account for 1,510,708 events (93.67% of December events).
+
+### BigQuery output
+
+![Query 9 results](screenshots/query-09.webp)
+
+## Query 10 — Wildcard tables and \_TABLE_SUFFIX
+
+``` sql
+-- Query 10: Wildcard tables and _TABLE_SUFFIX
+SELECT event_date, COUNT(*) AS events
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201207'
+GROUP BY event_date
+ORDER BY event_date;
+```
+
+### Explanation and interpretation
+
+Restrict the wildcard scan to seven daily tables. The seven results match Query 7: 71,804; 66,832; 71,689; 69,393; 49,528; 42,828; and 71,632. December 1 has the highest count and December 6 the lowest within this week.
+
+### BigQuery output
+
+![Query 10 results](screenshots/query-10.webp)
+
+## Publication links
+
+[GitHub repository](https://github.com/mjshawell/IBM-6500) · [GitHub Pages report](https://mjshawell.github.io/IBM-6500/Mickyas-Shawel-lecture1-ga4.html)
+
+## Reference
+
+[GA4 BigQuery export schema](https://support.google.com/analytics/answer/7029846).
