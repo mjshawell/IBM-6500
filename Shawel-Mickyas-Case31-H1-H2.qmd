@@ -1,0 +1,77 @@
+---
+title: "IC Case 31: Summary of Data Analysis for H1–H2"
+author: "Mickyas Shawel"
+format:
+  html:
+    toc: true
+    embed-resources: true
+    number-sections: true
+execute:
+  echo: true
+---
+
+# Introduction
+
+This report examines awareness of regular share accounts and perceptions of loan rates at Employees Federal Credit Union. The instructor's assignment key specifies one-way ANOVA for H1 and a paired-samples t-test for H2. Both tests use a significance level of .05.
+
+# Data preparation
+
+The cleaned Case 31 SPSS file contains 128 records. All records are retained for H1; 107 complete pairs are available for H2. The saved residence filter is not applied because neither hypothesis is restricted by residence. Q13_R reverses the original Q13 codes: 1 = unaware, 2 = aware but not used, 3 = aware and used. Q8_R ranges from very low (1) to very high (5); Q30 and Q33 range from strongly disagree (1) to strongly agree (5). Missing responses are excluded separately for each test.
+
+```{r}
+source('analysis.R')
+with(d, table(Q13,Q13_R))
+with(d, table(Q8,Q8_R,useNA='ifany'))
+```
+
+# H1: One-way ANOVA
+
+Members' awareness of regular share accounts will influence their opinions on how well current financial services meet their needs. The null hypothesis is that all three population means are equal; the alternative is that at least one differs. ANOVA is appropriate because Q13_R defines three independent groups and Q33 is treated as interval in the assignment key.
+
+```{r}
+aggregate(score ~ group,h1,function(x) c(n=length(x),mean=mean(x),sd=sd(x)))
+boxplot(score ~ group,h1, ylab='Q33 agreement',las=1,col='lightblue',cex.axis=.8)
+```
+
+The unaware group (n=83) averaged 3.627, the aware but not used group (n=32) averaged 3.719, and the aware and used group (n=13) averaged 3.077.
+
+## Assumptions and results
+
+```{r}
+# Median-centered Levene test (Brown–Forsythe)
+z <- abs(h1$score-ave(h1$score,h1$group,FUN=median))
+summary(aov(z ~ h1$group))
+shapiro.test(residuals(fit))
+qqnorm(residuals(fit)); qqline(residuals(fit))
+summary(fit)
+TukeyHSD(fit)
+ss <- summary(fit)[[1]][['Sum Sq']]
+ms <- summary(fit)[[1]][['Mean Sq']][2]
+c(eta_squared=ss[1]/sum(ss),omega_squared=(ss[1]-2*ms)/(sum(ss)+ms))
+```
+
+The ANOVA is significant, F(2,125)=4.631, p=.0115. Reject the null hypothesis. Eta-squared=.069 and omega-squared=.054. Median-centered Levene p=.917 does not indicate unequal variances. Residual normality is rejected (Shapiro p\<.001); the bounded ordinal responses and small used group warrant caution. Independence is assumed from the survey design. Tukey comparisons indicate the aware-and-used group scores lower than the unaware group (adjusted p=.017) and the aware-but-not-used group (p=.011); the latter two groups do not differ significantly (p=.782). H1 is supported as an association, not a causal effect.
+
+# H2: Paired-samples t-test
+
+Members will not differ in their opinion of the credit union's loan rate and agreement that its loan rate is lower than competitors. The null is a zero mean paired difference; the two-sided alternative is a nonzero difference. A paired test is appropriate because both measurements come from the same members.
+
+```{r}
+sapply(h2,function(x)c(n=length(x),mean=mean(x),sd=sd(x)))
+hist(diff,breaks=seq(-4.5,4.5,1),main='Paired differences',xlab='Q8_R minus Q30')
+shapiro.test(diff)
+paired
+mean(diff)/sd(diff)
+# Sensitivity analysis for nonnormal differences
+wilcox.test(h2$rate,h2$comparison,paired=TRUE,exact=FALSE)
+```
+
+Q8_R averaged 3.140 (SD=.758), and Q30 averaged 3.056 (SD=.920). The paired mean difference is .084, 95% CI \[-.193,.362\], t(106)=.601, p=.5492; paired Cohen's d=.058. Fail to reject the null. Differences depart from normality (Shapiro p=.000664), but the sample of 107 pairs provides some robustness for the mean test. The two scales have different anchors and opposite evaluative direction: high Q8_R means high rates, while high Q30 means agreement that rates are lower than competitors. The assigned test compares numeric scores, not equivalent favorability. A nonsignificant result does not establish equivalence.
+
+# Summary and managerial implications
+
+H1: significant group differences. Investigate why members who have used regular share accounts report lower perceived service fit; do not assume that awareness causes satisfaction. H2: no significant numeric mean difference. Review rate perceptions using the distinct question anchors and investigate competitive pricing separately. The observational design limits causal inference.
+
+# Appendix
+
+- [GitHub repository](https://github.com/mjshawell/IBM-6500)
