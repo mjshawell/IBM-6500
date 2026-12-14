@@ -1,0 +1,104 @@
+---
+title: "IC-Case 31: Summary of Data Analysis for H5a–H5d"
+subtitle: "Employees Federal Credit Union | IBM 6500 | M14"
+author: "Mickyas Shawel"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    embed-resources: true
+    code-fold: true
+    code-tools: true
+    code-overflow: wrap
+editor: source
+execute:
+  warning: false
+  message: false
+---
+
+# Research objective
+
+Assess whether confidentiality, loan processing promptness, adequacy of financial services, and loan application simplicity are positively associated with overall managerial and operational efficiency. Multiple regression is appropriate because the four hypotheses share one interval-scale outcome and each partial slope estimates an association controlling for the other three predictors. The instructor treats these five-point ratings as interval scales. This observational analysis does not establish causality.
+
+# Hypotheses and operationalization
+
+| Hypothesis | Predictor | Expected direction |
+|------------------------|------------------------|------------------------|
+| H5a | Q31: Confidentiality of personal financial information | Positive |
+| H5b | Q32: Loan application processing promptness | Positive |
+| H5c | Q33: Adequacy of financial services in meeting needs | Positive |
+| H5d | Q34: Simplicity and easiness of loan application | Positive |
+
+Outcome: Q37_r, overall managerial and operational efficiency. Higher scores represent more favorable evaluations. Q37_r is already reverse-coded in the cleaned file. No composite or further recoding is needed. Source: instructor's IC–M08 Data Analysis Table, Hypotheses–Case31 Assignment Key, pp. 1–2.
+
+# Data preparation
+
+```{r}
+source('analysis.R')
+cat('Total records:', nrow(raw), '\nComplete cases:', nrow(d), '\nExcluded:', sum(!complete))
+print(attr(raw$q37_r,'labels'))
+print(table(raw$q37,raw$q37_r,useNA='ifany'))
+```
+
+All available complete cases are included; the saved SPSS filter is not applied because H5 does not specify a residence restriction. Seven records have missing outcome values. Complete-case inference assumes the exclusions do not materially bias the associations.
+
+# Descriptive statistics and correlations
+
+```{r}
+knitr::kable(t(sapply(d,function(x)c(N=length(x),Mean=mean(x),SD=sd(x),Min=min(x),Max=max(x)))),digits=3,caption='Descriptive statistics: regression sample')
+knitr::kable(cor(d),digits=3,caption='Pearson correlations')
+pairs(d, main='Relationships among H5 variables')
+```
+
+# Multiple regression
+
+```{r}
+summary(fit)
+knitr::kable(results,digits=4,caption='Partial regression coefficients and hypothesis decisions')
+```
+
+The model explains approximately 30.1% of observed variation in operational efficiency (adjusted R² approximately 27.6%). The overall F test is significant, F(4,116) = 12.46, p \< .001. This is in-sample explanatory fit, not validated out-of-sample prediction accuracy.
+
+# Regression assumptions and diagnostics
+
+```{r}
+#| fig-width: 9
+#| fig-height: 7
+par(mfrow=c(2,2)); plot(fit); par(mfrow=c(1,1))
+```
+
+```{r}
+car::vif(fit)
+lmtest::bptest(fit)
+shapiro.test(residuals(fit))
+lmtest::coeftest(fit,vcov.=sandwich::vcovHC(fit,type='HC3'))
+head(sort(cooks.distance(fit),decreasing=TRUE),5)
+```
+
+VIFs are approximately 1.07–1.40, indicating little multicollinearity concern. The Breusch–Pagan test (p approximately .332) does not detect nonconstant variance; this does not prove constant variance. Residual normality is questionable given the bounded, discrete outcome and residual asymmetry. HC3 robust standard errors provide a sensitivity check: the same three positive slopes remain significant at .05. Diagnostic plots should be inspected for curvature and influential cases; no cases are removed solely because of influence. Independence is assumed from the member-level survey design and cannot be established by residual plots alone.
+
+# Hypothesis evaluations
+
+Two-sided coefficient tests at alpha = .05 are used; a hypothesis is supported only if its coefficient is positive and significant. No multiplicity adjustment is applied to the four prespecified tests.
+
+- **H5a supported:** Confidentiality is positively associated with efficiency (B = .188, p = .036), controlling for other predictors.
+- **H5b supported:** Processing promptness has a positive association (B = .308, p \< .001) and the largest standardized coefficient (beta = .340).
+- **H5c supported:** Financial services adequacy is positively associated with efficiency (B = .294, p = .001).
+- **H5d not supported:** Application simplicity has a negative, nonsignificant partial slope (B = -.068, p = .390). This is not evidence that simplifying applications harms efficiency.
+
+```{r}
+barplot(rev(beta),horiz=TRUE,las=1,xlab='Standardized coefficient',main='Relative predictor associations',col='steelblue'); abline(v=0,lty=2)
+```
+
+# Managerial implications and conclusion
+
+Prioritize reviewing loan turnaround times, communicating processing milestones, and assessing whether existing services meet member needs. Maintain confidentiality safeguards and clear privacy communication. Continue monitoring application usability rather than concluding it is unimportant. The model leaves substantial variation unexplained; additional research and validation are warranted. Three of four hypotheses are supported, with promptness the strongest standardized association.
+
+# Appendix
+
+- [GitHub repository](https://github.com/mjshawell/IBM-6500)
+- [Github published report](https://mjshawell.github.io/IBM-6500/Shawel-Mickyas-Case31-H5a-H5d.html)
+
+Source materials: Case 31 questionnaire, cleaned SPSS data `Case 31 Data_efcu_4.sav`, and instructor hypothesis assignment key. Do not publish respondent-level data without permission.
