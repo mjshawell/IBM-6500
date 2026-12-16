@@ -2,7 +2,7 @@
 title: "Case 31: Measurement Model Assessment"
 subtitle: "M13 | Confirmatory Factor Analysis of Employees Federal Credit Union"
 author: "Mickyas Shawel"
-date: today
+date: 11/25/2026
 format:
   html:
     toc: true
