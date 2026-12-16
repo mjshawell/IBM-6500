@@ -1,0 +1,324 @@
+---
+title: "Case 31: Measurement Model Assessment"
+subtitle: "M13 | Confirmatory Factor Analysis of Employees Federal Credit Union"
+author: "Mickyas Shawel"
+date: today
+format:
+  html:
+    toc: true
+    toc-title: "Contents"
+    toc-depth: 3
+    number-sections: true
+    smooth-scroll: true
+    embed-resources: true
+    theme: cosmo
+    code-fold: false
+execute:
+  echo: true
+  warning: true
+  message: false
+---
+
+# Purpose and Case Context
+
+Employees Federal Credit Union (EFCU) wants to understand its members' perceptions of employee proficiencies and the management and operation of the credit union. Before testing structural relationships, the quality of multi-item measures must be assessed. This report evaluates two correlated latent factors, employee proficiencies (R3) and operational effectiveness (R6), using the 12 indicators specified by M13. The analysis assesses measurement quality; it does not test causal or substantive hypotheses.
+
+# Learning Notes: CFA and Measurement Models
+
+Confirmatory factor analysis (CFA) tests a measurement structure specified in advance. An observed indicator is a measured response, while a latent factor represents the common dimension that accounts for relationships among its indicators. CFA differs from exploratory factor analysis because indicators are assigned to factors before estimation.
+
+A standardized loading reflects the relationship between an item and its assigned factor on a common scale. Residual variance represents item-specific variation not explained by that factor. Global fit evaluates how well the model reproduces observed associations. Reliability addresses consistency, convergent validity asks whether a factor adequately explains its indicators, and discriminant validity examines whether constructs are distinct. Statistical significance is not equivalent to substantive strength.
+
+# Case 31 Constructs and Indicators
+
+## Item mapping
+
+The case research-question table identifies employee proficiency and operational effectiveness as the two multi-item constructs. The M13 directions specify the following indicators; the earlier descriptive analysis table uses reverse-coded versions of some items for other analyses, but this CFA follows M13.
+
+| Construct | Item | Survey content | Original coding |
+|------------------|------------------|------------------|------------------|
+| Employee proficiencies | q3 | Courteous employees | 1 strongly disagree – 5 strongly agree |
+| Employee proficiencies | q4 | Helpful employees | 1–5 agreement |
+| Employee proficiencies | q5 | Professional employees | 1–5 agreement |
+| Employee proficiencies | q6 | Available employees | 1–5 agreement |
+| Operational effectiveness | q9_r | Frequency of financial statements | Original q9: 1 too often – 5 never; reversed |
+| Operational effectiveness | q10 | Statement accuracy | 1 excellent, 2 good, 3 fair, 4 poor |
+| Operational effectiveness | q11 | Statements easy to understand | 1 yes, 2 no |
+| Operational effectiveness | q12 | Confidentiality of account information | 1 yes, 2 no; code 3 treated as non-response |
+| Operational effectiveness | q31 | Confidentiality of personal financial information | 1–5 agreement |
+| Operational effectiveness | q32 | Prompt loan application processing | 1–5 agreement |
+| Operational effectiveness | q33 | Services meet members' needs | 1–5 agreement |
+| Operational effectiveness | q34 | Simple loan application | 1–5 agreement |
+
+Employee behavior and organizational processes are distinct concepts, although positive employee experiences may correspond to favorable operational perceptions. Other measures are observed variables used separately for descriptive or inferential analyses: Q7/Q8 rates, Q13–Q26 service awareness, Q27 loan status, Q30 perceived loan rate, Q37 overall management and operation rating, and Q38 geographic residence (grouping variable). Q37 is not an assigned CFA indicator; the existing employee average is also excluded because it repeats information in Q3–Q6. Single-item measures cannot independently separate measurement error from construct variance without additional assumptions.
+
+# Data Preparation and Reverse Coding
+
+## Import and inspect
+
+```{r}
+library(haven)
+library(lavaan)
+library(knitr)
+
+raw <- read_sav("data/Case31-efcu-4.sav", user_na = FALSE)
+original_names <- names(raw)
+names(raw) <- tolower(original_names)
+cat("Rows:", nrow(raw), " | Columns:", ncol(raw), "\n")
+print(names(raw))
+items <- c("q3","q4","q5","q6","q9_r","q10","q11",
+           "q12","q31","q32","q33","q34")
+stopifnot(all(c(items, "q9") %in% names(raw)))
+kable(data.frame(
+  Variable = items,
+  Class = sapply(raw[items], function(x) paste(class(x), collapse = ", ")),
+  Storage = sapply(raw[items], typeof)
+), row.names = FALSE, caption = "Indicator data types")
+```
+
+The supplied cleaned dataset has 128 records. Variable names are standardized to lowercase, and numeric responses retain their original scale unless explicitly described below. The existing filter\_\$ identifies a previous residence-based selection, so it is not applied here.
+
+## Verify Q9 reverse coding
+
+| Original q9 | Response         | Reversed q9_r |
+|------------:|------------------|--------------:|
+|           1 | Too often        |             5 |
+|           2 | Very often       |             4 |
+|           3 | About right      |             3 |
+|           4 | Not often enough |             2 |
+|           5 | Never            |             1 |
+
+The questionnaire and SPSS dictionary establish that the transformation is 6 − q9. The data contain the precomputed q9_r variable. The following code verifies it instead of reversing it twice.
+
+```{r}
+q9_original <- as.numeric(raw$q9)
+q9_saved <- as.numeric(raw$q9_r)
+q9_expected <- 6 - q9_original
+stopifnot(isTRUE(all.equal(q9_saved, q9_expected, check.attributes = FALSE)))
+kable(as.data.frame.matrix(table(q9_original, q9_saved)),
+      caption = "Original q9 by saved q9_r")
+```
+
+All 128 records satisfy the reversal. Only “about right” (99) and “not often enough” (29) are observed, which correspond to q9_r codes 3 and 2. The reversed item indicates frequency, not a universally monotonic satisfaction scale: receiving statements too often is not necessarily better than receiving them about right.
+
+## Missingness, coding and descriptive statistics
+
+The questionnaire identifies Q12 as yes/no. The data contain 22 responses coded 3, which is outside the documented substantive categories. These are treated as missing, not as a third opinion level. Q10 and Q11/Q12 retain their original codes in the CFA. Their expected loading direction is negative when the latent factor is oriented toward more favorable operational attitudes.
+
+```{r}
+dat <- as.data.frame(lapply(raw[items], as.numeric))
+print(table(dat$q12, useNA = "ifany"))
+dat$q12[dat$q12 == 3] <- NA_real_
+allowed <- list(q3=1:5, q4=1:5, q5=1:5, q6=1:5, q9_r=1:5,
+  q10=1:4, q11=1:2, q12=1:2, q31=1:5, q32=1:5, q33=1:5, q34=1:5)
+stopifnot(all(vapply(items, function(v)
+  all(dat[[v]][!is.na(dat[[v]])] %in% allowed[[v]]), logical(1))))
+desc <- data.frame(
+  Item = items,
+  Valid = sapply(dat, function(x) sum(!is.na(x))),
+  Missing = sapply(dat, function(x) sum(is.na(x))),
+  Mean = sapply(dat, mean, na.rm = TRUE),
+  SD = sapply(dat, sd, na.rm = TRUE),
+  Frequencies = sapply(dat, function(x) {
+    t <- table(x)
+    paste(paste(names(t), as.integer(t), sep = ": "), collapse = "; ")
+  })
+)
+kable(desc, digits = 3, row.names = FALSE,
+      caption = "Indicator descriptive statistics (code: count)")
+cc <- dat[complete.cases(dat), ]
+cat("Complete cases:", nrow(cc), "of", nrow(dat), "\n")
+cat("Q11 'No' responses among complete cases:", sum(cc$q11 == 2), "\n")
+```
+
+Q12 accounts for all 22 missing values (17.2% of records). Listwise deletion provides one common covariance sample of 106 observations. This may introduce bias if excluded participants differ from those retained. The Q11 distribution is particularly sparse: 125 of the original 128 respondents answered yes, and just two complete cases answered no. This limits information for estimating its loading.
+
+# Hypothesized Measurement Model
+
+The primary model specifies two correlated factors, zero cross-loadings and independent indicator residuals. Latent variances are fixed at one to set scales; the latent covariance is freely estimated.
+
+```{r}
+measurement_model <- '
+  Employee_Proficiencies =~ q3 + q4 + q5 + q6
+  Operational_Effectiveness =~ q9_r + q10 + q11 + q12 +
+                               q31 + q32 + q33 + q34
+  Employee_Proficiencies ~~ Operational_Effectiveness
+'
+cat(measurement_model)
+```
+
+The twelve indicators have 12 × 13 / 2 = 78 unique covariance moments. There are 25 free parameters: 12 loadings, 12 residual variances, and one latent covariance. Therefore, the model has 53 degrees of freedom and is overidentified (covariance-only model).
+
+# R/lavaan Analysis
+
+## Estimation approach
+
+The primary CFA uses normal-theory maximum likelihood (ML), numeric item codes, listwise deletion, no mean structure, expected-information standard errors, and fixed latent variances. Because the scale formats are mixed (including ordinal and binary responses), treating all indicators as continuous is an approximation. Normality and equal-interval assumptions may not hold, and sparse categories further limit inference. An ordinal WLSMV model is a useful sensitivity analysis, but its threshold and polychoric estimates may be unstable with sparse cells.
+
+```{r}
+fit <- cfa(measurement_model, data = dat,
+           estimator = "ML", likelihood = "normal",
+           missing = "listwise", std.lv = TRUE,
+           meanstructure = FALSE, information = "expected")
+stopifnot(lavInspect(fit, "converged"))
+cat("Converged:", lavInspect(fit, "converged"), "\n")
+cat("Sample size:", lavInspect(fit, "nobs"), "\n")
+cat("Free parameters:", fitMeasures(fit, "npar"), "\n")
+cat("Positive residual variances:",
+    all(diag(lavInspect(fit, "theta")) > 0), "\n")
+```
+
+# CFA Results
+
+## Model fit
+
+Chi-square compares the model's implied covariance structure with the sample's covariance structure; CFI and TLI compare fit with the independence baseline; RMSEA describes approximate fit per degree of freedom; SRMR summarizes standardized covariance residuals. The cutoffs below are conventional guides, not absolute tests of validity.
+
+```{r}
+fm <- fitMeasures(fit, c("chisq", "df", "pvalue", "cfi", "tli",
+  "rmsea", "rmsea.ci.lower", "rmsea.ci.upper", "srmr"))
+fit_table <- data.frame(
+  Statistic = c("Chi-square","Degrees of freedom","p-value","CFI","TLI",
+                "RMSEA","RMSEA 90% CI","SRMR"),
+  Estimate = c(sprintf("%.3f", fm["chisq"]), sprintf("%.0f", fm["df"]),
+    format.pval(fm["pvalue"], digits=3, eps=.001),
+    sprintf("%.3f", fm[c("cfi","tli","rmsea")]),
+    sprintf("%.3f–%.3f", fm["rmsea.ci.lower"], fm["rmsea.ci.upper"]),
+    sprintf("%.3f", fm["srmr"])),
+  Guideline = c("Smaller is better","Model identification","p > .05 desirable",
+    "≥ .90 acceptable","≥ .90 acceptable","≤ .08 desirable",
+    "Lower interval desirable","≤ .08 desirable")
+)
+kable(fit_table, caption = "Global model fit")
+```
+
+The model has poor overall fit. Chi-square rejects exact fit; CFI and TLI fall below .90. RMSEA exceeds .08, with its confidence interval also above .08, and SRMR exceeds .08. These indices jointly indicate that the model does not reproduce the covariance structure sufficiently well.
+
+## Standardized factor loadings
+
+Following the assignment guidelines, magnitudes ≥ .70 are strong; .60–.69 are moderate to strong; .50–.59 moderate; .40–.49 weak; below .40 very weak. The signs reflect coding direction and factor orientation. The p-values test the unstandardized loadings against zero.
+
+```{r}
+pe <- parameterEstimates(fit, standardized = TRUE)
+loads <- pe[pe$op == "=~", ]
+# Fix sign convention for reporting: q3 and q32 should be positive.
+orient <- c(Employee_Proficiencies = sign(loads$est[loads$rhs=="q3"]),
+            Operational_Effectiveness = sign(loads$est[loads$rhs=="q32"]))
+stopifnot(all(orient != 0))
+loads$est <- loads$est * orient[loads$lhs]
+loads$std.all <- loads$std.all * orient[loads$lhs]
+loads$z <- loads$z * orient[loads$lhs]
+magnitude <- function(x) cut(abs(x),
+  breaks = c(-Inf, .40, .50, .60, .70, Inf), right = FALSE,
+  labels = c("Very weak","Weak","Moderate","Moderate to strong","Strong"))
+loading_table <- data.frame(
+  Factor = sub("_", " ", loads$lhs), Item = loads$rhs,
+  Estimate = loads$est, SE = loads$se, Z = loads$z,
+  p = format.pval(loads$pvalue, digits=3, eps=.001),
+  Std.all = loads$std.all, Magnitude = magnitude(loads$std.all))
+kable(loading_table, digits=3, row.names=FALSE,
+      caption = "Factor loadings and significance")
+```
+
+**Employee proficiencies:** All four indicators have positive, significant standardized loadings (approximately .662–.867). Q4 (helpfulness) is strongest; Q3 is still acceptable. These indicators meaningfully represent their assigned construct.
+
+**Operational effectiveness:** Only Q32 (prompt loan processing) reaches .50. Q10 and Q33 are weak; Q9r, Q11, Q12, Q31 and Q34 are very weak. Q9r, Q12 and Q34 are not statistically significant at .05. Negative Q10 and Q11 loadings fit the original coding (higher values indicate less favorable perceptions). Q12 is effectively unrelated to the factor, with a small positive loading contrary to expectations. The mixed content and scales appear to contribute to the measurement concern.
+
+## Reliability and convergent validity
+
+For the reliability analysis only, Q10 is reversed with 5 − q10 and Q11/Q12 with 3 − q11/q12 to align favorable scoring. The CFA remains unchanged. Raw and standardized Cronbach's alpha assess consistency, with standardized alpha accounting for differing item units. Composite reliability (CR) uses the squared sum of direction-keyed standardized loadings divided by that quantity plus the sum of standardized residual variances. Average variance extracted (AVE) is the mean squared standardized loading. For a poorly fitting reflective model, these are diagnostic estimates rather than proof of validity.
+
+```{r}
+alpha <- function(x) {
+  k <- ncol(x)
+  k/(k-1) * (1-sum(sapply(x, var))/var(rowSums(x)))
+}
+scored <- cc
+scored$q10 <- 5 - scored$q10
+scored$q11 <- 3 - scored$q11
+scored$q12 <- 3 - scored$q12
+groups <- list(Employee_Proficiencies=items[1:4],
+               Operational_Effectiveness=items[5:12])
+key <- setNames(rep(1,length(items)), items)
+key[c("q10","q11","q12")] <- -1
+rel <- do.call(rbind, lapply(names(groups), function(f) {
+  ind <- groups[[f]]
+  a <- loads[match(ind, loads$rhs),"std.all"] * key[ind]
+  err <- 1-a^2
+  data.frame(Factor=f, Raw_alpha=alpha(scored[ind]),
+    Std_alpha=alpha(as.data.frame(scale(scored[ind]))),
+    CR=sum(a)^2/(sum(a)^2+sum(err)), AVE=mean(a^2),
+    Sqrt_AVE=sqrt(mean(a^2)))
+}))
+kable(rel, digits=3, row.names=FALSE,
+      caption="Reliability and convergent validity, N = 106")
+```
+
+Employee proficiencies has alpha above .85, CR around .86 and AVE around .61. Loadings and reliability evidence jointly support the employee construct, although the full model's poor fit warrants separate validation.
+
+Operational effectiveness has raw alpha approximately .42, standardized alpha .45, CR .47 and AVE .13. These are far below the common .70 reliability and .50 AVE guidelines, offering insufficient support for combining these eight items. The inconsistent Q12 direction-keyed loading further weakens the composite.
+
+## Discriminant validity
+
+The latent factor correlation provides information about construct distinctness, while the Fornell–Larcker comparison evaluates whether each square root of AVE exceeds the absolute factor correlation. HTMT is included as an additional exploratory ratio of absolute indicator correlations, calculated treating the codes as continuous.
+
+```{r}
+corr <- lavInspect(fit, "cor.lv")
+rho <- unname(corr[1,2] * prod(orient))
+cov_row <- pe[pe$op=="~~" & pe$lhs %in% names(groups) &
+  pe$rhs %in% names(groups) & pe$lhs!=pe$rhs, ]
+kable(data.frame(
+  Latent_correlation=rho,
+  p=format.pval(cov_row$pvalue[1], digits=3, eps=.001),
+  Employee_sqrt_AVE=rel$Sqrt_AVE[1],
+  Operational_sqrt_AVE=rel$Sqrt_AVE[2],
+  Employee_FL_pass=rel$Sqrt_AVE[1]>abs(rho),
+  Operational_FL_pass=rel$Sqrt_AVE[2]>abs(rho)
+), digits=3, caption="Fornell–Larcker comparison")
+C <- abs(cor(cc))
+A <- C[items[1:4],items[1:4]]
+B <- C[items[5:12],items[5:12]]
+htmt <- mean(C[items[1:4],items[5:12]]) /
+  sqrt(mean(A[upper.tri(A)]) * mean(B[upper.tri(B)]))
+cat("Exploratory HTMT:", round(htmt,3), "\n")
+```
+
+The correlation is substantial (\~.679) but not near unity. Employee proficiency passes its side of the Fornell–Larcker check; operational effectiveness does not. HTMT (\~.600) is below the .85 heuristic, but this cannot compensate for inadequate convergent validity and poor overall fit. Evidence for discriminant validity is mixed.
+
+## Model problems and next steps
+
+Operational items address statement frequency, quality and understanding, confidentiality, loan processing, service adequacy and application simplicity. They may reflect multiple aspects of experience rather than a single coherent reflective construct. No indicators were removed or residual correlations added solely to improve fit.
+
+An ordinal CFA is a useful sensitivity model; the following optional code is not executed as part of the required analysis due to the severe category sparsity. If tried, inspect convergence, warnings and thresholds before interpreting scaled fit statistics.
+
+``` r
+fit_ordinal <- cfa(measurement_model, data=cc, ordered=items,
+                   estimator="WLSMV", std.lv=TRUE)
+summary(fit_ordinal, fit.measures=TRUE, standardized=TRUE)
+```
+
+A theory-driven alternative might separately examine statement-related experience, confidentiality and service/loan operations. Each subdimension must have adequate indicators and be identified; additional or improved data may be necessary. Any alternative should be explicitly compared against the original model rather than presented as if it were hypothesized.
+
+# Interpretation and Conclusion
+
+The two-factor measurement model is not sufficiently defensible for an unqualified subsequent structural model. Employee proficiency offers the strongest evidence: meaningful, significant loadings, good internal consistency and adequate AVE. Nevertheless, the global model fits poorly and operational effectiveness has multiple weak indicators, low reliability and inadequate convergent validity.
+
+For the next analysis, consider Q3–Q6 a promising employee proficiency composite subject to further validation. Do not automatically combine Q9r–Q10, Q11–Q12 and Q31–Q34 into a single operational scale. Review content, missingness and response formats; consider separately validated subdimensions or individual observed indicators. Revalidate the measurement model before testing structural hypotheses. These results describe relationships among measurements, not causal effects.
+
+# References
+
+- Case 31: *Employees Federal Credit Union*. Case narrative and survey (course-provided PDF).
+- Jung, J. M. *Data Analysis Table: Research Questions — Case 31 Employees Federal Credit Union*. Course-provided assignment key.
+- M13: *Measurement Model Assessment — Case 31 Federal Credit Union*. Assignment instructions and loading-size guidelines.
+- Rosseel, Y. (2012). lavaan: An R package for structural equation modeling. *Journal of Statistical Software, 48*(2), 1–36. <https://doi.org/10.18637/jss.v048.i02>
+
+# Appendix: Reproducibility and Publication Links
+
+## Reproducibility
+
+The original SPSS file is included in the project's private data folder. The notebook imports it via a relative path, checks coding, and performs the assigned CFA. The data folder is excluded from Git to avoid publishing member-level responses. R and package versions are shown below when the final notebook is rendered.
+
+## Publication links
+
+- [GitHub repository — IBM-6500](https://github.com/mjshawell/IBM-6500)
+- [GitHub Pages — M13 Case 31 CFA report](https://mjshawell.github.io/IBM-6500/Shawel-Mickyas-M13-Case31-CFA.html)
