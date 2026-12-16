@@ -1,0 +1,539 @@
+---
+title: "Structural Equation Modeling in R: Study Note"
+author: "Mickyas Shawel"
+date: today
+format:
+  html:
+    toc: true
+    toc-title: Contents
+    toc-depth: 3
+    number-sections: true
+    smooth-scroll: true
+    embed-resources: true
+    theme: cosmo
+    code-tools: true
+    code-overflow: wrap
+execute:
+  echo: true
+  warning: true
+  message: false
+---
+
+# Introduction
+
+SEM unifies regression equations and latent-variable measurement. This notebook follows UCLA's Worland example, progressing from observed-variable regression to CFA and structural regression. The goal is to explain covariance patterns, not establish causality from observational data. Classical ML assumes independent observations and an appropriately specified continuous-variable model; normality matters for conventional inference.
+
+# Data and software
+
+```{r}
+library(lavaan)
+library(knitr)
+dat <- read.csv("data/worland5.csv")
+str(dat)
+head(dat)
+stopifnot(ncol(dat)==9, all(complete.cases(dat)))
+kable(summary(dat))
+kable(round(cov(dat), 2))
+kable(round(cor(dat), 2))
+```
+
+The population covariance matrix $\Sigma$\$\\Sigma\$ is unknown; $S$ is its sample estimate (using n−1), and $\Sigma(\theta)$ is the covariance predicted by a model. Diagonal entries are variances; off-diagonal entries are symmetric covariances. Motivation and reading have covariance `r round(cov(dat$motiv,dat$read),2)`.
+
+# SEM concepts and syntax
+
+| Concept | Meaning and example |
+|----|----|
+| Observed variable | Recorded score, such as motiv |
+| Latent variable / factor | Unobserved construct, such as adjust |
+| Exogenous | No incoming structural regression, such as risk in M6b |
+| Endogenous | Predicted by another variable, such as achieve |
+| Indicator | Observed measure of a factor, such as read |
+| Loading | Association from factor to indicator |
+| Regression path | Conditional association from predictor to outcome |
+| Measurement model | Connects factors to indicators |
+| Structural model | Connects predictors to outcomes |
+| Residual | Unexplained part of an outcome |
+| Intercept | Expected outcome at zero predictors |
+| Covariance | Joint variation between two variables |
+
+| lavaan operator | Meaning                | Example                          |
+|-----------------|------------------------|----------------------------------|
+| `~`             | Regression             | `read ~ motiv`                   |
+| `=~`            | Factor definition      | `adjust =~ motiv + harm + stabi` |
+| `~~`            | Variance or covariance | `motiv ~~ harm`                  |
+| `~1`            | Mean or intercept      | `read ~ 1`                       |
+| `1*`            | Fixed value            | `f =~ 1*q01`                     |
+| `NA*`           | Free parameter         | `f =~ NA*q01`                    |
+| `a*`            | Parameter label        | `f =~ a*q01`                     |
+
+Rectangles denote observed variables, ellipses denote latent variables, single arrows denote directional paths and double arrows denote covariance. In LISREL notation, $\Gamma$ maps exogenous to endogenous variables, $B$ maps endogenous variables to other endogenous variables, and $\Lambda$ contains loadings. $\Phi$ denotes exogenous covariance and $\Psi$ structural disturbance covariance.
+
+# Regression and path analysis
+
+```{r}
+# Helpers: retain diagnostics and avoid interpreting nonconverged fits.
+report <- function(f) {
+  if (!lavInspect(f, "converged")) {cat("Model did not converge; do not interpret.\n"); return(invisible(NULL))}
+  print(summary(f, standardized=TRUE, fit.measures=TRUE))
+  cat("Free parameters:", lavInspect(f,"npar"), "\n")
+  cat("Post-estimation admissibility check:", lavInspect(f,"post.check"), "\n")
+}
+m1a <- lm(read ~ motiv, data=dat)
+fit1a <- summary(m1a)
+fit1a
+```
+
+Motivation has a slope of `r round(coef(m1a)[2],3)` reading units per unit of motivation. The intercept is the predicted reading score at zero motivation.
+
+## Model 1B: Simple regression in lavaan
+
+The slope should agree with OLS. ML divides residual sum of squares by n, whereas OLS estimates error variance with n−2. With freely modeled means and covariance moments, this model is just identified.
+
+```{r}
+m1b <- '
+read ~ 1 + motiv
+motiv ~~ motiv
+'
+fit1b <- sem(m1b, data=dat)
+report(fit1b)
+```
+
+```{r}
+mean(dat$motiv)
+var(dat$motiv)
+sum(residuals(m1a)^2)/nobs(m1a)
+```
+
+## Model 2: Multiple regression
+
+Reading is endogenous; parental psychology and motivation are exogenous. Each slope adjusts for the other predictor. Default fixed.x treats predictor moments as given.
+
+```{r}
+m2 <- '
+read ~ 1 + ppsych + motiv
+'
+fit2 <- sem(m2, data=dat)
+report(fit2)
+```
+
+## Model 3A: Multivariate regression: default covariance
+
+Reading and arithmetic are endogenous. Their residual covariance is freely estimated by default; the missing parental psychology to arithmetic path imposes a restriction.
+
+```{r}
+m3a <- '
+read ~ ppsych + motiv
+arith ~ motiv
+'
+fit3a <- sem(m3a, data=dat)
+report(fit3a)
+```
+
+```{r}
+m3b <- lm(read ~ ppsych + motiv, data=dat)
+m3c <- lm(arith ~ motiv, data=dat)
+summary(m3b)
+summary(m3c)
+inspect(fit3a,"partable")
+```
+
+Separate OLS regressions do not jointly estimate the outcome residual covariance.
+
+## Model 3D: Multivariate regression: zero residual covariance
+
+Fixing the residual covariance to zero adds a restriction. Compare fit with M3a; this assumes no remaining linear association between outcome disturbances.
+
+```{r}
+m3d <- '
+read ~ ppsych + motiv
+arith ~ motiv
+read ~~ 0*arith
+'
+fit3d <- sem(m3d, data=dat)
+report(fit3d)
+```
+
+## Model 3E: Saturated multivariate regression
+
+Both outcomes have both predictors and a residual covariance. All covariance moments are reproduced; zero df cannot establish theoretical validity.
+
+```{r}
+m3e <- '
+read ~ ppsych + motiv
+arith ~ ppsych + motiv
+ppsych ~~ motiv
+ppsych ~~ ppsych
+motiv ~~ motiv
+'
+fit3e <- sem(m3e, data=dat)
+report(fit3e)
+```
+
+## Model 4A: Path analysis
+
+Reading is both an outcome and a predictor. Motivation has a direct path to arithmetic and an indirect path via reading. Parental psychology has an indirect path via reading.
+
+```{r}
+m4a <- '
+read ~ ppsych + motiv
+arith ~ motiv + read
+'
+fit4a <- sem(m4a, data=dat)
+report(fit4a)
+```
+
+```{r}
+fitMeasures(fit4a,c("chisq","df","pvalue","cfi","tli","rmsea"))
+pchisq(fitMeasures(fit4a,"chisq"),fitMeasures(fit4a,"df"),lower.tail=FALSE)
+kable(head(modindices(fit4a,sort=TRUE),10),digits=3)
+```
+
+A modification index approximates the chi-square reduction from freeing one fixed parameter (one df); EPC is its expected change. Search-driven changes risk overfitting and require substantive justification and independent validation.
+
+### M4AA: identification illustration
+
+The supplied variant predicts motivation from arithmetic and reading, changing the model rather than merely its degrees of freedom. Treat it as an identification exercise, not a preferred model.
+
+```{r}
+m4aa <- 'read ~ 1 + ppsych + motiv
+motiv ~ 1 + arith + read'
+fit4aa <- tryCatch(sem(m4aa,data=dat),error=function(e) e)
+if(inherits(fit4aa,"error")) print(fit4aa) else report(fit4aa)
+```
+
+## Model 4B: Modified path analysis
+
+Adding the parental psychology path removes the restriction in M4a. A better fit alone does not justify this path.
+
+```{r}
+m4b <- '
+read ~ ppsych + motiv
+arith ~ motiv + read + ppsych
+'
+fit4b <- sem(m4b, data=dat)
+report(fit4b)
+```
+
+## Model 4C: Baseline model
+
+The variance-only independence model is a benchmark for incremental fit indices.
+
+```{r}
+m4c <- '
+read ~~ read
+ppsych ~~ ppsych
+motiv ~~ motiv
+arith ~~ arith
+'
+fit4c <- sem(m4c, data=dat)
+report(fit4c)
+```
+
+# Model fit and identification
+
+For p observed variables there are p(p+1)/2 distinct covariance moments, plus p means if modeled. Subtract free parameters (accounting for fixed exogenous moments) to obtain df. Negative df indicates insufficient information; zero df is just identified if uniquely estimable; positive df permits testing restrictions but does not guarantee identification. A saturated model reproduces all moments. Chi-square tests exact fit; large samples can detect small discrepancies. CFI and TLI compare with an independence model; RMSEA measures approximate discrepancy per df. Common heuristic targets are CFI/TLI near .95 and RMSEA near .06, not rigid pass/fail rules. Zero-df fit indices are not informative.
+
+```{r}
+fits <- list(M3A=fit3a,M3D=fit3d,M3E=fit3e,M4A=fit4a,M4B=fit4b,M4C=fit4c)
+metrics <- c("chisq","df","pvalue","cfi","tli","rmsea")
+kable(t(sapply(fits,function(f) fitMeasures(f,metrics))),digits=3)
+```
+
+# Measurement models
+
+## Model 5A: Single-factor measurement model
+
+Verbal IQ fixes the factor metric through the marker loading. Other loadings express expected indicator changes per factor unit; residual variances represent unexplained indicator variation. Three indicators yield a just-identified single-factor model here.
+
+```{r}
+m5a <- '
+risk =~ verbal + ses + ppsych
+verbal ~ 1
+ses ~ 1
+ppsych ~ 1
+'
+fit5a <- sem(m5a, data=dat)
+report(fit5a)
+```
+
+## Model CFA: Three-factor CFA
+
+Three correlated factors represent adjustment, risk and achievement. Evaluate loadings, residual variances, factor correlations and global fit together.
+
+```{r}
+mcfa <- '
+adjust =~ motiv + harm + stabi
+risk =~ verbal + ses + ppsych
+achieve =~ read + arith + spell
+'
+fitcfa <- cfa(mcfa, data=dat)
+report(fitcfa)
+```
+
+# Structural regression models
+
+## Model 6A: Structural regression: one endogenous factor
+
+Achievement is predicted by adjustment and risk, which covary. The achievement disturbance represents unexplained latent variance. The verbal marker means the risk factor is oriented toward verbal ability; interpret signs using loadings, not the label alone.
+
+```{r}
+m6a <- '
+adjust =~ motiv + harm + stabi
+risk =~ verbal + ppsych + ses
+achieve =~ read + arith + spell
+achieve ~ adjust + risk
+'
+fit6a <- sem(m6a, data=dat)
+report(fit6a)
+```
+
+## Model 6B: Structural regression: two endogenous factors
+
+Risk predicts adjustment and achievement; adjustment also predicts achievement. The product a\*b is the model-implied indirect association. This recursive model can reproduce the same latent covariance structure as M6a; fit does not distinguish causal direction.
+
+```{r}
+m6b <- '
+adjust =~ motiv + harm + stabi
+risk =~ verbal + ses + ppsych
+achieve =~ read + arith + spell
+adjust ~ a*risk
+achieve ~ b*adjust + c*risk
+indirect := a*b
+total := c+a*b
+'
+fit6b <- sem(m6b, data=dat)
+report(fit6b)
+```
+
+## Model 6C: Observed endogenous outcome
+
+Reading is observed rather than a latent achievement factor; its residual includes measurement error and other unexplained variation.
+
+```{r}
+m6c <- '
+adjust =~ motiv + harm + stabi
+risk =~ verbal + ses + ppsych
+adjust ~ risk
+read ~ adjust + risk
+'
+fit6c <- sem(m6c, data=dat)
+report(fit6c)
+```
+
+## Model 6CC: Manual single-indicator model
+
+Fixing the indicator residual to zero treats reading as perfectly measured. This is a modeling assumption, not evidence of perfect reliability.
+
+```{r}
+m6cc <- '
+adjust =~ motiv + harm + stabi
+risk =~ verbal + ses + ppsych
+readf =~ 1*read
+read ~~ 0*read
+adjust ~ risk
+readf ~ adjust + risk
+'
+fit6cc <- sem(m6cc, data=dat)
+report(fit6cc)
+```
+
+## Model comparison and interpretation
+
+```{r}
+latent_fits <- list(CFA=fitcfa,M6A=fit6a,M6B=fit6b,M6C=fit6c,M6CC=fit6cc)
+kable(t(sapply(latent_fits,function(f) fitMeasures(f,metrics))),digits=3)
+for(nm in c("CFA","M6A","M6B")) {
+  f <- latent_fits[[nm]]
+  cat("\n",nm,"\n")
+  pe <- standardizedSolution(f)
+  print(pe[pe$op %in% c("=~","~",":="),c("lhs","op","rhs","est.std","pvalue","ci.lower","ci.upper")])
+}
+```
+
+The CFA CFI is `r round(fitMeasures(fitcfa,"cfi"),3)` and RMSEA is `r round(fitMeasures(fitcfa,"rmsea"),3)`. M6A CFI is `r round(fitMeasures(fit6a,"cfi"),3)` and RMSEA is `r round(fitMeasures(fit6a,"rmsea"),3)`. Consider these alongside chi-square, TLI, admissibility and the standardized loadings. The following output explicitly identifies the direct and indirect estimates.
+
+```{r}
+pe <- parameterEstimates(fit6b, standardized=TRUE)
+kable(pe[pe$op %in% c("~",":="),],digits=3)
+```
+
+## Path diagrams
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6
+if(requireNamespace("semPlot",quietly=TRUE)) {
+ semPlot::semPaths(fit6b,whatLabels="std",layout="tree", residuals=FALSE, intercepts=FALSE, nCharNodes=0)
+} else {
+ plot.new(); plot.window(xlim=c(0,10),ylim=c(0,6))
+ text(c(1,5,9),c(4,4,4),c("Risk","Adjustment","Achievement"))
+ arrows(1.7,4,4.2,4,length=.1); arrows(5.8,4,8,4,length=.1)
+ arrows(1.5,3.7,8.5,3.7,length=.1)
+ text(5,2,"Structural paths only; indicators omitted")
+}
+```
+
+# Practice questions and answers
+
+## Question 1
+
+**What is structural equation modeling?**
+
+SEM is a framework for jointly specifying regression and measurement relationships and reproducing observed covariance patterns.
+
+## Question 2
+
+**Which statistical models can be treated as special cases of SEM?**
+
+Simple and multiple regression, multivariate regression, path analysis, CFA and structural regression are special cases.
+
+## Question 3
+
+**What is the difference between an observed variable and a latent variable?**
+
+An observed variable is recorded directly; a latent variable is inferred from indicators, such as adjustment.
+
+## Question 4
+
+**What is the difference between an exogenous variable and an endogenous variable?**
+
+An exogenous variable has no incoming structural regression; an endogenous variable is predicted within the model.
+
+## Question 5
+
+**What is the difference between a measurement model and a structural model?**
+
+Measurement models link factors to indicators; structural models specify relationships among predictors and outcomes.
+
+## Question 6
+
+**What does the `~` operator mean in `lavaan`?**
+
+The tilde specifies regression, for example read \~ motiv.
+
+## Question 7
+
+**What does the `=~` operator mean?**
+
+The equals-tilde defines a factor using its indicators.
+
+## Question 8
+
+**What does the `~~` operator mean?**
+
+Double tilde specifies a variance for the same variable or covariance between different variables.
+
+## Question 9
+
+**What is the difference between a regression path and a factor loading?**
+
+A regression path predicts an outcome; a loading connects a factor to an indicator.
+
+## Question 10
+
+**What is the difference between a sample covariance matrix and a model-implied covariance matrix?**
+
+S is computed from observations; the model-implied matrix is generated from estimated parameters.
+
+## Question 11
+
+**Why does the `cov()` function produce a sample covariance matrix rather than a population covariance matrix?**
+
+cov() uses sample observations and the n−1 denominator, so it estimates population covariance rather than observing it.
+
+## Question 12
+
+**What is the difference between multiple regression and multivariate regression?**
+
+Multiple regression has several predictors for one outcome; multivariate regression jointly models multiple outcomes.
+
+## Question 13
+
+**Why are some models saturated?**
+
+A saturated model has enough free parameters to reproduce every modeled sample moment.
+
+## Question 14
+
+**What does it mean when a model has zero degrees of freedom?**
+
+Zero df means there are no testable covariance restrictions if the model is identified.
+
+## Question 15
+
+**What does it mean when a model has negative degrees of freedom?**
+
+Negative df indicates more free parameters than available independent moments, hence underidentification.
+
+## Question 16
+
+**What is the difference between the `Γ` and `B` matrices?**
+
+Gamma maps exogenous factors to endogenous factors; B maps endogenous factors to one another.
+
+## Question 17
+
+**What is a modification index?**
+
+A modification index approximates the reduction in chi-square from freeing a single fixed parameter.
+
+## Question 18
+
+**Why should researchers not automatically follow modification-index recommendations?**
+
+Data-driven changes may capitalize on chance; theory and replication are necessary.
+
+## Question 19
+
+**What is the difference between a direct effect and an indirect effect?**
+
+A direct effect is one path; an indirect effect is the product of paths through a mediator, such as a\*b in M6B.
+
+## Question 20
+
+**Which paths in the structural model are theoretically most important?**
+
+The hypothesized adjustment-to-achievement and risk-to-achievement paths are central; M6B adds risk-to-adjustment to examine mediation.
+
+## Question 21
+
+**How should the fit of the measurement model be evaluated?**
+
+Inspect convergence, admissibility, loadings, residuals, factor correlations and chi-square, CFI, TLI and RMSEA together; see the CFA output above.
+
+## Question 22
+
+**How should the fit of the structural model be evaluated?**
+
+Evaluate global fit and structural path estimates, confidence intervals and explained variance; compare M6A and M6B without inferring causal direction from fit.
+
+## Question 23
+
+**What conclusions can be drawn from the standardized estimates?**
+
+Standardized estimates express relationships in standard deviation units; inspect the sign and magnitude alongside uncertainty and factor orientation.
+
+## Question 24
+
+**What limitations should be considered when interpreting this SEM?**
+
+Observational data, model assumptions, measurement error, alternative equivalent models, sample generalizability and possible omitted variables limit causal interpretation.
+
+# Summary of important lessons
+
+SEM integrates measurement and structural relationships. Identification precedes fit interpretation, and fit precedes substantive claims. Modification indices are diagnostic, not instructions. In marketing research, this framework can distinguish measurement of adoption attitudes from hypothesized relationships among adoption drivers; observational associations still require careful interpretation.
+
+```{r}
+sessionInfo()
+```
+
+# References
+
+UCLA Statistical Methods and Data Analytics. n.d. “Introduction to Structural Equation Modeling (SEM) in R with lavaan.” Accessed December 14, 2026. <https://stats.oarc.ucla.edu/r/seminars/rsem/>.
+
+# Appendix: Publication Links
+
+- [GitHub Repository](https://github.com/mjshawell/IBM-6500)
+- [GitHub Pages Website](https://mjshawell.github.io/IBM-6500/M13-SEM-Notebook/Shawel-Mickyas-M13-SEM-Notebook.html)
+
+Publication links are proposed until verified after pushing.
