@@ -1,0 +1,45 @@
+---
+title: "Term Project: Portfolio Website Construction"
+author: "Mickyas Shawel"
+date: today
+format:
+  html:
+    theme: cosmo
+    toc: true
+    embed-resources: true
+---
+
+## Submission links
+
+| Deliverable | Link |
+|------------------------------------|------------------------------------|
+| **Portfolio website** | <https://mjshawell.github.io/portfolio-site-IBM-6500/> |
+| **GitHub repository** | <https://github.com/mjshawell/portfolio-site-IBM-6500> |
+| **Presentation video** | <https://canvas.cpp.edu/courses/143274/discussion_topics/1321037?entry_id=5506964> |
+
+**Role variant:** Marketing Data & Analytics **Target audience:** hiring managers and analytics leads at agencies and in-house marketing teams.
+
+## Site structure
+
+| Required tab | Page on the site |
+|------------------------------------|------------------------------------|
+| Home | [Home](https://mjshawell.github.io/portfolio-site-IBM-6500/) |
+| Digital Marketing | [Digital Marketing](https://mjshawell.github.io/portfolio-site-IBM-6500/digital-marketing.html) (Iovate Health Sciences, Wellness Ranch SEO) |
+| Marketing Analytics | [Marketing Analytics](https://mjshawell.github.io/portfolio-site-IBM-6500/marketing-analytics.html) (GA4 analytics mart, media mix model, Tableau dashboard, regression analysis) |
+| Resume | [Resume](https://mjshawell.github.io/portfolio-site-IBM-6500/resume.html) |
+| RevealJS presentation | Decks & Dashboards drop-down: [Wellness Ranch SEO](https://mjshawell.github.io/portfolio-site-IBM-6500/deck-wellness-ranch.html), [Iovate Q1 Creative](https://mjshawell.github.io/portfolio-site-IBM-6500/deck-iovate.html), [Regression: Campaign Performance](https://mjshawell.github.io/portfolio-site-IBM-6500/deck-regression.html) |
+| Website Traffic Analytics (drop-down) | [Overview](https://mjshawell.github.io/portfolio-site-IBM-6500/traffic-overview.html), [Audience & Pages](https://mjshawell.github.io/portfolio-site-IBM-6500/traffic-audience.html), [Methodology & Codebook](https://mjshawell.github.io/portfolio-site-IBM-6500/traffic-methodology.html) |
+
+## How the site meets the rubric
+
+- **Professional look and easy navigation:** a consistent dark theme with a lime accent, one pinned navigation bar and drop-down menus.
+- **Clear target audience:** stated on the home page.
+- **Home page content:** photo, education, skills, career objective and highlights.
+- **Original content:** the Digital Marketing and Marketing Analytics tabs are written from my own projects, with real figures and honest limitations.
+- **Technical prowess:** the RevealJS decks use a custom SCSS theme, fragments, speaker notes and Quarto.
+- **Strengths highlighted:** the 25% cost-per-lead reduction, the validated 360K-session analytics mart and the regression and media mix work.
+- **SEO-ready:** page titles and descriptions, Open Graph and Twitter cards, canonical URLs, sitemap, `robots.txt` and JSON-LD structured data.
+
+## Website traffic analytics
+
+The traffic pages use real GA4 data from mickyas.com for Sep 17 to Dec 15, 2026: 55 sessions, 45 active users and a 43.6% engagement rate. The pages present this as an early-stage baseline, with findings and a growth plan.
